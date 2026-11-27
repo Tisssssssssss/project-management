@@ -1,4 +1,6 @@
 (() => {
+  const detailImport = window.YantaiOfficeDetails;
+  const detailTypes = new Map(Object.entries(detailImport.schemas).map(([key, schema]) => [schema.title, key]));
   const fields = {
     name: ['项目名称', '项目', '项目标题'],
     unit: ['客户单位', '客户名称', '建设单位', '客户', '单位名称'],
@@ -39,19 +41,30 @@
       const doc = xml('word/document.xml');
       const body = children(doc, 'body')[0];
       if (!body) throw Error('Word 文档没有正文');
-      const tables = children(body, 'tbl').map((table, index) => {
-        const rows = children(table, 'tr').map((row, i) => ({
+      const tables = [];
+      let detail;
+      for (const element of body.children) {
+        if (element.localName === 'p') {
+          const title = clean(joinText(element));
+          if (detailTypes.has(title)) detail = detailTypes.get(title);
+          if (title === '项目基本信息') detail = undefined;
+          continue;
+        }
+        if (element.localName !== 'tbl') continue;
+        const rows = children(element, 'tr').map((row, i) => ({
           number: i + 1,
           values: children(row, 'tc').map(cell => children(cell, 'p').map(joinText).join('\n')),
         }));
-        if (rows.length && rows.every(row => row.values.length === 2 && keys.some(key => fields[key].some(label => alias(label) === alias(row.values[0]))))) {
-          return { name: '表格 ' + (index + 1), rows: [
-            { number: 1, values: rows.map(row => row.values[0]) },
-            { number: 2, values: rows.map(row => row.values[1]) },
-          ] };
-        }
-        return { name: '表格 ' + (index + 1), rows };
-      });
+        const name = detail ? detailImport.schemas[detail].title : '表格 ' + (tables.length + 1);
+        const fieldLabels = detail ? [...Object.values(detailImport.schemas[detail].fields), '项目名称', '客户单位']
+          : Object.values(fields).flat();
+        const allowed = new Set(fieldLabels.map(alias));
+        const vertical = rows.length && rows.every(row => row.values.length === 2 && allowed.has(alias(row.values[0])));
+        tables.push({ name, detail, inherit: Boolean(detail), rows: vertical ? [
+          { number: 1, values: rows.map(row => row.values[0]) },
+          { number: 2, values: rows.map(row => row.values[1]) },
+        ] : rows });
+      }
       const labels = children(body, 'p').map(joinText).map(line => line.match(/^\s*([^：:]+)[：:]\s*(.+)$/))
         .filter(match => match && keys.some(key => fields[key].some(label => alias(label) === alias(match[1]))));
       if (labels.length) tables.push({ name: '正文标签', rows: [
@@ -85,7 +98,9 @@
         }
         return { number: Number(row.getAttribute('r')) || index + 1, values };
       }).filter(row => row.values.some(value => clean(value)));
-      return rows.length > 1 ? [{ name: sheet.getAttribute('name'), rows, date1904 }] : [];
+      const name = sheet.getAttribute('name');
+      if (clean(name) === '填写说明') return [];
+      return rows.length > 1 ? [{ name, detail: detailTypes.get(clean(name)), rows, date1904 }] : [];
     });
   }
 
@@ -122,7 +137,7 @@
           <button type="button" data-office-template="xlsx">下载 Excel 模板</button>
           <button type="button" data-office-template="docx">下载 Word 模板</button>
         </div>
-        <p class="muted small">Excel 支持一行一个项目，Word 模板用于录入单个项目。</p>
+        <p class="muted small">模板含项目基本信息、进展时间线、金额报价和竞争分析。明细可留空。</p>
         <p class="muted small" data-template-status role="status" hidden></p>
         <h3>上传填写好的文件</h3>
         <div class="office-template-actions">
@@ -191,12 +206,13 @@
       if (!sources.length) throw Error('未找到可导入的项目，请填写模板或检查表格内容。');
       busy = false;
       dialog.querySelector('.close').click();
-      preview(file, sources);
+      const details = detailImport.read(sources.filter(source => source.detail), { alias, importDate });
+      preview(file, sources.filter(source => !source.detail), details);
     }, upload);
     choose.focus();
   }
 
-  function preview(file, sources) {
+  function preview(file, sources, detailItems) {
     const workspace = window.YantaiImportWorkspace;
     const revisionAtPreview = workspace.revision();
     let importing = false;
@@ -212,6 +228,7 @@
       <div class="office-import">
         <div class="office-source"><strong>${text(file.name)}</strong><span>仅在本机解析</span></div>
         ${repeated ? '<p class="office-notice" role="status">此文件已导入过。匹配到已有项目的行默认跳过。</p>' : ''}
+        ${sources.length ? `
         <div class="office-selectors">
           <label>数据来源<select data-source>${sources.map((source, i) => option(i, source.name)).join('')}</select></label>
           <label>表头行<select data-header></select></label>
@@ -220,6 +237,10 @@
         <h3>项目预览</h3>
         <p class="office-hint">已有项目默认跳过，登记日期沿用原记录。新项目未填写阶段或日期时，分别使用「需求调研」和今天。</p>
         <div class="office-rows"></div>
+        ` : ''}
+        ${detailItems.length ? `<h3>项目明细</h3>
+          <p class="office-hint">明细按项目名称和客户单位关联。勾选合同签约会影响签约统计。进展按发生日期更新阶段。</p>
+          <div class="office-detail-rows"></div>` : ''}
       </div>`, () => {}, { drawer: true, readonly: true, canClose: () => !importing });
     const dialog = document.querySelector('.dialog');
     dialog.classList.add('office-drawer');
@@ -235,7 +256,8 @@
     apply.className = 'primary';
     apply.textContent = '确认导入';
     footer.append(apply);
-    let source, header, columns, mapping, model;
+    let source, header, columns, mapping, model = [];
+    const signatures = detailImport.existingSignatures(data);
 
     function setSource() {
       source = sources[Number(ui('[data-source]').value)];
@@ -263,6 +285,7 @@
       if (rows.length > 500) {
         model = [];
         ui('.office-rows').textContent = '每个工作表最多导入 500 行，请拆分文件。';
+        updateDetails();
         updateSummary();
         return;
       }
@@ -333,23 +356,83 @@
         element.querySelector('[data-mode]').value = model[i].mode;
         element.querySelector('[data-value="stage"]').value = model[i].values.stage;
       });
+      updateDetails();
       updateSummary();
     }
 
-    function updateSummary() {
-      const chosen = model.filter(item => item.mode !== 'skip' && !item.error);
-      const creates = chosen.filter(item => item.mode === 'create').length;
-      summary.textContent = `新增 ${creates} · 更新 ${chosen.length - creates} · 跳过 ${model.length - chosen.length}`;
-      apply.disabled = !chosen.length;
+    const selectedProjects = () => model.filter(item => item.mode !== 'skip' && !item.error);
+    const selectedRecords = () => detailItems.filter(item => item.choice && !item.error);
+
+    function updateDetails() {
+      const host = ui('.office-detail-rows');
+      if (!host) return;
+      const targets = new Map(existing);
+      for (const item of selectedProjects()) {
+        if (!item.project) targets.set(pair(item.values.unit, item.values.name), [{ createdDate: item.values.date || today() }]);
+      }
+      const inherited = model.length === 1 ? model[0].values : null;
+      const seen = new Set();
+      for (const item of detailItems) {
+        const name = item.name || (item.inherit ? inherited?.name : '');
+        const unit = item.unit || (item.inherit ? inherited?.unit : '');
+        item.targetKey = pair(unit, name);
+        item.targetName = name;
+        const matches = targets.get(item.targetKey) || [];
+        item.target = matches.length === 1 ? matches[0] : null;
+        item.error = '';
+        try {
+          item.record = detailImport.validate(item, item.target, today(), importStages, window.YunchengV3);
+          const signature = detailImport.signature(item.type, item.record);
+          const rowKey = JSON.stringify([item.targetKey, item.type, signature]);
+          if (signatures.get(item.target.id + ':' + item.type)?.has(signature) || seen.has(rowKey)) {
+            throw Error('已有相同记录，跳过');
+          }
+          seen.add(rowKey);
+          item.choice ??= item.record.kind !== 'contract';
+        } catch (error) {
+          item.error = error.message;
+        }
+      }
+      host.innerHTML = detailItems.map((item, index) => {
+        const schema = detailImport.schemas[item.type];
+        const label = item.values.title || item.values.name || schema.title;
+        const description = Object.entries(schema.fields)
+          .filter(([key]) => item.values[key])
+          .map(([key, name]) => `${name}：${item.values[key]}`).join(' · ');
+        return `<label class="office-detail-row">
+          <input type="checkbox" data-detail-index="${index}" ${item.choice && !item.error ? 'checked' : ''} ${item.error ? 'disabled' : ''}>
+          <span><strong>${text(label)}</strong><small>${text(schema.title)} · 第 ${item.row} 行 · ${text(item.targetName || '未关联项目')}</small>
+          <small title="${text(description)}">${text(description.slice(0, 240))}</small>
+          ${item.error ? `<small class="office-invalid">${text(item.error)}</small>` : ''}</span>
+        </label>`;
+      }).join('');
     }
 
-    ui('[data-source]').onchange = setSource;
-    ui('[data-header]').onchange = setHeader;
-    ui('.office-mapping').onchange = event => {
-      mapping[event.target.dataset.map] = Number(event.target.value);
-      setRows();
-    };
-    ui('.office-rows').oninput = event => {
+    function updateSummary() {
+      const chosen = selectedProjects();
+      const records = selectedRecords();
+      const creates = chosen.filter(item => item.mode === 'create').length;
+      const amount = detailItems.length ? ` · 明细 ${records.length}/${detailItems.length}` : '';
+      summary.textContent = `新增 ${creates} · 更新 ${chosen.length - creates} · 跳过 ${model.length - chosen.length}${amount}`;
+      apply.disabled = !chosen.length && !records.length;
+    }
+
+    if (ui('.office-detail-rows')) {
+      ui('.office-detail-rows').onchange = event => {
+        if (!event.target.matches('[data-detail-index]')) return;
+        detailItems[Number(event.target.dataset.detailIndex)].choice = event.target.checked;
+        updateSummary();
+      };
+    }
+    if (sources.length) {
+      ui('[data-source]').onchange = setSource;
+      ui('[data-header]').onchange = setHeader;
+      ui('.office-mapping').onchange = event => {
+        mapping[event.target.dataset.map] = Number(event.target.value);
+        setRows();
+      };
+    }
+    if (ui('.office-rows')) ui('.office-rows').oninput = event => {
       const element = event.target.closest('[data-row]');
       if (!element) return;
       const index = Number(element.dataset.row);
@@ -380,6 +463,7 @@
           old.textContent = '现有值 · ' + (current.project?.[key === 'date' ? 'createdDate' : key] || '空');
         });
       });
+      updateDetails();
       updateSummary();
     };
 
@@ -388,22 +472,30 @@
         ui('.formerror').textContent = '工作区有变更，请重新打开导入并确认预览。';
         return;
       }
-      const chosen = model.filter(item => item.mode !== 'skip' && !item.error);
-      if (!chosen.length) return;
+      const chosen = selectedProjects();
+      const records = selectedRecords();
+      if (!chosen.length && !records.length) return;
       let attachment, stored = false;
       importing = true;
       for (const control of [...form.elements, ui('.close')]) control.disabled = true;
       apply.textContent = '正在导入…';
       ui('.formerror').textContent = '';
       try {
-        const needsAttachment = chosen.some(item => !item.project?.files?.some(entry => !entry.deletedAt && entry.importDigest === file.digest));
+        const targets = [...chosen.map(item => item.project), ...records.map(item => item.target)];
+        const needsAttachment = targets.some(project => !project?.files?.some(entry => !entry.deletedAt && entry.importDigest === file.digest));
         if (needsAttachment) {
           const result = await yantaiFiles.attachImport(file.token);
           if (!result.ok) throw Error(result.error);
           attachment = { ...result.value, importDigest: file.digest };
         }
         const ids = await workspace.commit(revisionAtPreview, note => {
-          const ids = [];
+          const ids = new Set();
+          const newProjects = new Map();
+          const link = project => {
+            project.files ??= [];
+            if (attachment && !project.files.some(entry => !entry.deletedAt && entry.importDigest === file.digest)) project.files.push({ ...attachment });
+            ids.add(project.id);
+          };
           const recordedAt = new Date().toISOString();
           for (const item of chosen) {
             const values = item.values;
@@ -418,6 +510,7 @@
                 stageHistory: [{ id: id(), date, stage, recordedAt, source: '资料库导入' }],
               };
               data.projects.unshift(project);
+              newProjects.set(pair(project.unit, project.name), project);
             } else {
               for (const key of ['owner', 'bu', 'type', 'background']) {
                 if (values[key] && (item.mode === 'update' || !clean(project[key]))) project[key] = values[key];
@@ -426,12 +519,20 @@
                 (project.stageHistory ??= []).push({ id: id(), date: today(), stage: values.stage, recordedAt, source: '资料库导入' });
               }
             }
-            project.files ??= [];
-            if (attachment && !project.files.some(entry => !entry.deletedAt && entry.importDigest === file.digest)) project.files.push({ ...attachment });
+            link(project);
             note('资料库导入', project.id, file.name);
-            ids.push(project.id);
           }
-          return ids;
+          const ordered = [...records].sort((a,b) => a.record.date.localeCompare(b.record.date) ||
+            (a.record.time || '').localeCompare(b.record.time || ''));
+          for (const [index, item] of ordered.entries()) {
+            const project = item.target.id ? getp(item.target.id) : newProjects.get(item.targetKey);
+            detailImport.append(item, project, data, {
+              id, note, recordedAt: new Date(Date.parse(recordedAt) + index + 1).toISOString(),
+              today: today(), stageAt: window.YunchengV3.stageAt,
+            });
+            link(project);
+          }
+          return [...ids];
         });
         stored = true;
         const result = summary.textContent;
@@ -448,12 +549,19 @@
         importing = false;
         for (const control of [...form.elements, ui('.close')]) control.disabled = false;
         apply.textContent = '确认导入';
-        updateRows();
+        if (sources.length) updateRows();
+        else { updateDetails(); updateSummary(); }
       }
     };
     form.onsubmit = event => event.preventDefault();
-    setSource();
-    ui('[data-source]').focus();
+    if (sources.length) {
+      setSource();
+      ui('[data-source]').focus();
+    } else {
+      updateDetails();
+      updateSummary();
+      apply.focus();
+    }
   }
 
   function showResult(message, ids) {
