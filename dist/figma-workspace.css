@@ -670,14 +670,3 @@
 .office-template-actions { align-items: center; }
 .office-template-actions span, .office-template-panel [data-template-status] { overflow-wrap: anywhere; min-width: 0; }
 .office-template-dialog .formerror { padding-inline: 26px; }
-.office-import .office-detail-row {
-  grid-template-columns: auto minmax(0, 1fr);
-  align-items: start;
-  gap: 10px;
-  padding: 8px 10px;
-  border: 1px solid #d9e3ee;
-  border-radius: 8px;
-  margin-block: 6px;
-}
-.office-detail-row input[type="checkbox"] { width: auto; min-height: 0; margin-top: 3px; }
-.office-detail-row small { display: block; overflow-wrap: anywhere; }
