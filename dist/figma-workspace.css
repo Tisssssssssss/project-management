@@ -670,3 +670,9 @@
 .office-template-actions { align-items: center; }
 .office-template-actions span, .office-template-panel [data-template-status] { overflow-wrap: anywhere; min-width: 0; }
 .office-template-dialog .formerror { padding-inline: 26px; }
+
+.office-import-feedback { display: grid; flex: 1; min-width: 0; gap: 3px; justify-items: start; }
+.office-import-guidance { font-size: 12px; color: #80501e; }
+.office-import-guidance:empty { display: none; }
+.office-import-feedback .link { min-height: 24px; padding: 0; }
+.office-import-feedback .link[hidden] { display: none; }

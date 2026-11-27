@@ -13,7 +13,7 @@
   const keys = Object.keys(fields);
   const clean = value => String(value ?? '').trim();
   const normalize = value => clean(value).normalize('NFKC');
-  const alias = value => normalize(value).replace(/[\s*:：]/g, '');
+  const alias = value => normalize(value).replace(/[\s*:：]/g, '').replace(/[（(]必填[）)]$/, '');
   const text = value => esc(String(value ?? ''));
   const nodes = (element, name) => [...element.getElementsByTagNameNS('*', name)];
   const children = (element, name) => [...element.children].filter(child => child.localName === name);
@@ -227,6 +227,18 @@
     const ui = selector => dialog.querySelector(selector);
     const footer = ui('.formfoot');
     const summary = ui('.draft-status');
+    const status = document.createElement('div');
+    status.className = 'office-import-feedback';
+    const guidance = document.createElement('span');
+    guidance.className = 'office-import-guidance';
+    guidance.id = 'office-import-guidance';
+    guidance.setAttribute('role', 'status');
+    const review = document.createElement('button');
+    review.type = 'button';
+    review.className = 'link';
+    review.textContent = '定位待处理行';
+    status.append(summary, guidance, review);
+    footer.prepend(status);
     const cancel = ui('.cancel');
     cancel.textContent = '取消';
     ui('.eyebrow').remove();
@@ -272,7 +284,7 @@
           const value = sourceRow.values[mapping[key]];
           return [key, key === 'date' ? importDate(value, source.date1904) : clean(value)];
         })),
-        mode: null,
+        choice: null,
       }));
       updateRows();
     }
@@ -289,9 +301,11 @@
         item.project = matches.length === 1 ? matches[0] : null;
         const duplicate = counts.get(key) > 1 && item.values.name && item.values.unit;
         item.error = matches.length > 1 ? '工作区存在多个同名项目' : validateRow(item.values, item.project);
-        item.mode ??= item.error || duplicate || matches.length ? 'skip' : 'create';
-        if (item.project && item.mode === 'create') item.mode = 'skip';
-        if (!item.project && ['fill', 'update'].includes(item.mode)) item.mode = 'skip';
+        const defaultMode = item.error || duplicate || matches.length ? 'skip' : 'create';
+        const allowed = item.project ? ['skip', 'fill', 'update'] : ['skip', 'create'];
+        const choice = item.choice?.mode;
+        const sameProject = item.choice?.key === key;
+        item.mode = allowed.includes(choice) && (choice === 'skip' || sameProject) ? choice : defaultMode;
       }
       const selectedPairs = new Set();
       const duplicates = new Set();
@@ -307,14 +321,20 @@
       }
     }
 
-    function updateRows(focusRow) {
+    function rowStatus(item) {
+      if (item.duplicate) return '文件内同名 · 只选一行';
+      if (item.project) return item.mode === 'skip' ? '已有项目 · 默认跳过' : '已有项目 · 已选更新';
+      return item.mode === 'skip' ? '已跳过' : '可新增';
+    }
+
+    function updateRows() {
       evaluate();
       ui('.office-rows').innerHTML = model.map((item, i) => {
         const title = item.values.name || '未填写项目名称';
         const modes = item.project ? [['skip', '跳过'], ['fill', '仅补空字段'], ['update', '更新有值字段']] : [['skip', '跳过'], ['create', '新增项目']];
-        return `<details class="office-row" data-row="${i}" ${i === focusRow ? 'open' : ''}>
+        return `<details class="office-row" data-row="${i}">
           <summary><span><strong>${text(title)}</strong><small>第 ${item.number} 行 · ${text(item.values.unit || '未填写客户单位')}</small></span>
-          <span class="office-status ${item.error ? 'office-invalid' : ''}">${text(item.error || (item.duplicate ? '文件内同名 · 只选一行' : item.project ? '已有项目' : '可新增'))}</span></summary>
+          <span class="office-status ${item.error ? 'office-invalid' : ''}">${text(item.error || rowStatus(item))}</span></summary>
           <div class="office-row-body">
             <label>导入方式<select data-mode>${modes.map(([value, label]) => option(value, label)).join('')}</select></label>
             <div class="office-values">${keys.map(key => {
@@ -336,11 +356,36 @@
       updateSummary();
     }
 
+    function reviewIndex() {
+      const invalid = model.findIndex(item => item.error);
+      return invalid >= 0 ? invalid : model.findIndex(item => item.mode === 'skip');
+    }
+
+    review.onclick = () => {
+      const row = ui(`[data-row="${reviewIndex()}"]`);
+      if (!row) return;
+      row.open = true;
+      row.scrollIntoView({ block: 'nearest' });
+      const index = Number(row.dataset.row);
+      const item = model[index];
+      const missing = !item.values.name ? 'name' : !item.values.unit ? 'unit' : null;
+      row.querySelector(missing ? `[data-value="${missing}"]` : item.error ? 'summary' : '[data-mode]')?.focus();
+    };
+
     function updateSummary() {
       const chosen = model.filter(item => item.mode !== 'skip' && !item.error);
       const creates = chosen.filter(item => item.mode === 'create').length;
       summary.textContent = `新增 ${creates} · 更新 ${chosen.length - creates} · 跳过 ${model.length - chosen.length}`;
+      const errors = model.filter(item => item.error).length;
+      const missingMapping = mapping.name < 0 || mapping.unit < 0;
+      guidance.textContent = chosen.length ? (errors ? `${errors} 行待修正，确认时会跳过这些行。` : '') :
+        !model.length ? '当前表没有可导入的项目。' :
+        missingMapping ? '请匹配项目名称和客户单位，或在预览中补齐。' :
+        errors ? '请展开待处理行并修正提示中的字段。' :
+        '当前记录均为跳过，展开项目并选择导入方式。';
+      review.hidden = !(errors || (!chosen.length && model.length));
       apply.disabled = !chosen.length;
+      apply.setAttribute('aria-describedby', 'office-import-guidance');
     }
 
     ui('[data-source]').onchange = setSource;
@@ -355,9 +400,10 @@
       const index = Number(element.dataset.row);
       const item = model[index];
       if (event.target.hasAttribute('data-mode')) {
-        item.mode = event.target.value;
+        item.choice = { mode: event.target.value, key: pair(item.values.unit, item.values.name) };
       } else if (event.target.dataset.value) {
-        item.values[event.target.dataset.value] = clean(event.target.value);
+        const key = event.target.dataset.value;
+        item.values[key] = key === 'date' ? importDate(event.target.value, source.date1904) : clean(event.target.value);
       }
       evaluate();
       ui('.office-rows').querySelectorAll('[data-row]').forEach((row, i) => {
@@ -370,7 +416,7 @@
         mode.value = current.mode;
         const status = row.querySelector('.office-status');
         status.classList.toggle('office-invalid', Boolean(current.error));
-        status.textContent = current.error || (current.duplicate ? '文件内同名 · 只选一行' : current.project ? '已有项目' : '可新增');
+        status.textContent = current.error || rowStatus(current);
         row.querySelector('summary strong').textContent = current.values.name || '未填写项目名称';
         row.querySelector('summary small').textContent = `第 ${current.number} 行 · ${current.values.unit || '未填写客户单位'}`;
         row.querySelector('[data-value="date"]').disabled = Boolean(current.project);
