@@ -111,8 +111,27 @@
     if (!actions) return;
     const [backup, restore, excel] = actions.querySelectorAll('button');
     if (!backup || !restore || !excel) return;
-    const list = document.createElement('div');
-    list.className = 'figma-settings-rows';
+    panel.classList.add('figma-settings-panel');
+    panel.querySelector(':scope > p.muted')?.remove();
+    const connection = panel.querySelector('.storage-status');
+    const groups = document.createElement('div');
+    groups.className = 'figma-settings-groups';
+    function addGroup(label, buttons) {
+      const section = document.createElement('section');
+      const title = document.createElement('h2');
+      title.textContent = label;
+      const list = document.createElement('div');
+      list.className = 'figma-settings-rows';
+      for (const [button, name, description, run] of buttons) {
+        button.type = 'button';
+        button.className = 'figma-record-row';
+        button.innerHTML = `<span><strong>${name}</strong><small>${description}</small></span><span class="figma-settings-arrow" aria-hidden="true">${chevron}</span>`;
+        button.onclick = run;
+        list.append(button);
+      }
+      section.append(title, list);
+      groups.append(section);
+    }
     const runBackup = async operation => {
       if (!window.yantaiFiles?.backupAction) return action(operation);
       try {
@@ -122,26 +141,24 @@
         toast('操作失败：' + error.message);
       }
     };
-    const labels = [
-      [backup, '导出完整备份', '保存工作区，可选包含附件原件', '备份', () => runBackup('backup')],
-      [restore, '从备份恢复', '支持完整备份文件夹或旧版 JSON', '恢复', () => runBackup('restore')],
-      [excel, '导出全部项目 Excel', '包含已归档项目', '导出', () => window.YunchengExcel.exportExcel(true)],
-    ];
+    addGroup('数据与备份', [
+      [backup, '导出完整备份', '保存工作区，可选包含附件原件', () => runBackup('backup')],
+      [restore, '从备份恢复', '支持完整备份文件夹或旧版 JSON', () => runBackup('restore')],
+      [excel, '导出全部项目 Excel', '包含已归档项目', () => window.YunchengExcel.exportExcel(true)],
+    ]);
     if (window.yantaiFiles?.reminderSettings && window.YantaiPreferences) {
-      for (const [title, note, label, run] of [
-        ['系统通知', '设置到期待办的提醒时间', '设置', window.YantaiPreferences.reminders],
-        ['本机记忆', '管理 Mem0 跟进偏好', '管理', window.YantaiPreferences.memory],
-        ['退出登录', '锁定当前工作区', '退出', () => window.yantaiFiles.lockWorkspace()],
-      ]) labels.push([document.createElement('button'), title, note, label, run]);
+      addGroup('提醒与账号', [
+        [actionButton('系统通知'), '系统通知', '设置到期待办的提醒时间', window.YantaiPreferences.reminders],
+        [actionButton('本机记忆'), '本机记忆', '管理 Mem0 跟进偏好', window.YantaiPreferences.memory],
+        [actionButton('退出登录'), '退出登录', '锁定当前工作区', () => window.yantaiFiles.lockWorkspace()],
+      ]);
     }
-    for (const [button, title, note, label, run] of labels) {
-      button.type = 'button';
-      button.className = 'figma-record-row';
-      button.innerHTML = `<span><strong>${title}</strong><small>${note}</small></span><span class="figma-row-meta"><span>${label}</span>${chevron}</span>`;
-      button.onclick = run;
-      list.append(button);
+    panel.querySelector(':scope > h2')?.remove();
+    actions.replaceWith(groups);
+    if (connection) {
+      connection.classList.add('figma-settings-status');
+      groups.before(connection);
     }
-    actions.replaceWith(list);
     const headerAction = actionButton('导出备份', () => backup.click(), true);
     content.querySelector('.heading')?.append(headerAction);
     const history = panel.querySelector('.stage-trail');
@@ -153,9 +170,7 @@
       history.before(details);
       details.append(summary, history);
       history.querySelector('h2')?.remove();
-      for (const note of [...panel.children].filter(el => el.matches('p.muted, .storage-status'))) {
-        details.append(note);
-      }
+      panel.querySelector(':scope > p.small.muted')?.remove();
     }
   }
 

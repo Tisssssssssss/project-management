@@ -152,9 +152,6 @@
 .unified-layout .unified-brand b { font-size: 21px !important; }
 .unified-layout .unified-sidebar nav { gap: 7px; }
 .unified-layout .unified-sidebar [data-dest] { min-height: 40px; }
-.unified-layout .unified-person { border: 0; padding: 0 8px; margin-top: 16px; }
-.unified-layout .unified-person > span,
-.unified-layout .unified-person small,
 .unified-layout .shell-count { display: none; }
 .unified-layout .unified-content:not(.window-detail) { padding: 24px 32px 36px !important; }
 .unified-layout .unified-content > .heading,
@@ -696,3 +693,36 @@
 .today-suggestion small { display: block; margin-top: 4px; color: #5d7089; }
 .today-suggestion-actions { display: flex; gap: 6px; flex-wrap: wrap; }
 .today-suggestion-actions button { padding-inline: 10px; }
+
+
+.unified-layout .settings-v3.figma-settings-panel { max-width: none; min-height: 0; padding: 0; overflow: hidden; }
+.figma-settings-panel .figma-settings-status {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  min-height: 44px;
+  margin: 0;
+  padding: 10px 22px;
+  border: 0;
+  border-bottom: 1px solid var(--workspace-border);
+  border-radius: 0;
+  background: var(--workspace-surface, #f8fbff);
+}
+.figma-settings-groups section + section { border-top: 1px solid var(--workspace-border); }
+.figma-settings-groups h2 {
+  margin: 0;
+  padding: 10px 22px 4px;
+  color: #51647d;
+  font-size: 13px;
+}
+.figma-settings-panel .figma-record-row {
+  min-height: 52px;
+  padding: 8px 22px;
+  border-top-color: var(--workspace-border);
+}
+.figma-settings-panel .figma-record-row:first-child { border-top: 0; }
+.figma-settings-panel .figma-record-row strong { font-size: 14px; }
+.figma-settings-panel .figma-record-row small { margin-top: 2px; font-size: 12px; }
+.figma-settings-arrow { display: grid; place-items: center; flex: 0 0 18px; color: #5d7089; }
+.figma-settings-panel .figma-audit { padding: 10px 22px; border-color: var(--workspace-border); }
