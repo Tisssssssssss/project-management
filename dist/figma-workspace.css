@@ -661,3 +661,9 @@
 .office-match summary { font-size: 13px; font-weight: 600; cursor: pointer; }
 .office-match summary span { float: right; color: #5d7089; font-weight: 400; }
 .office-match .office-mapping { margin-top: 10px; }
+
+.office-template-panel h3,
+.office-template-panel p { margin: 0; }
+.office-template-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.office-template-actions button { min-height: 36px; padding-inline: 12px; }
+.office-template-dialog .formerror:empty { display: none; }

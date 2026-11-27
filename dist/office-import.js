@@ -109,18 +109,65 @@
     return '';
   }
 
-  async function open() {
-    try {
-      const picked = await yantaiFiles.pickImport();
-      if (!picked.ok) throw Error(picked.error);
-      if (!picked.value) return;
-      const file = picked.value;
-      const sources = parseOffice(file);
-      if (!sources.length) throw Error('未识别到可导入的工作表、Word 表格或正文标签');
-      preview(file, sources);
-    } catch (error) {
-      toast('无法导入：' + error.message);
+  function open() {
+    let choosing = false;
+    modal('导入 Excel / Word', `
+      <div class="field full office-template-panel">
+        <h3>下载导入模板</h3>
+        <p>项目名称和客户单位必填。日期请填写 YYYY-MM-DD。</p>
+        <div class="office-template-actions">
+          <button type="button" data-office-template="xlsx">下载 Excel 模板</button>
+          <button type="button" data-office-template="docx">下载 Word 模板</button>
+        </div>
+        <p class="muted small">Excel 支持一行一个项目，Word 模板用于录入单个项目。已有文件可直接选择。</p>
+      </div>`, () => {}, { readonly: true, canClose: () => !choosing });
+    const dialog = document.querySelector('.dialog');
+    dialog.classList.add('office-template-dialog');
+    dialog.querySelector('.eyebrow').remove();
+    dialog.querySelector('.draft-status').remove();
+    dialog.querySelector('.cancel').textContent = '取消';
+    for (const button of dialog.querySelectorAll('[data-office-template]')) {
+      button.onclick = () => {
+        const format = button.dataset.officeTemplate;
+        const link = document.createElement('a');
+        link.href = '/office-templates/project-import.' + format;
+        link.download = '砚台泼墨-' + (format === 'xlsx' ? 'Excel' : 'Word') + '导入模板.' + format;
+        link.click();
+      };
     }
+    const choose = document.createElement('button');
+    choose.className = 'primary';
+    choose.type = 'button';
+    choose.textContent = '选择文件';
+    choose.dataset.officeChoose = '';
+    dialog.querySelector('.formfoot').append(choose);
+    choose.onclick = async () => {
+      choosing = true;
+      choose.disabled = true;
+      const errorMessage = dialog.querySelector('.formerror');
+      errorMessage.textContent = '';
+      try {
+        const picked = await yantaiFiles.pickImport();
+        if (!picked.ok) throw Error(picked.error);
+        if (!picked.value) return;
+        const file = picked.value;
+        const sources = parseOffice(file);
+        if (!sources.length) throw Error('未找到可导入的项目，请填写模板或检查表格内容。');
+        choosing = false;
+        dialog.querySelector('.close').click();
+        preview(file, sources);
+      } catch (error) {
+        if (dialog.isConnected) errorMessage.textContent = '无法导入：' + error.message;
+        else toast('无法导入：' + error.message);
+      } finally {
+        choosing = false;
+        if (dialog.isConnected) {
+          choose.disabled = false;
+          choose.focus();
+        }
+      }
+    };
+    choose.focus();
   }
 
   function preview(file, sources) {
