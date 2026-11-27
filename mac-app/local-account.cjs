@@ -58,6 +58,7 @@ async function localAccount(directory, sendCode) {
     get configured() { return Boolean(account); },
     get emailBound() { return Boolean(account?.email); },
     get mailReady() { return Boolean(sendCode); },
+    setMail(sender) { sendCode = sender; challenges.clear(); },
     get unlocked() { return Boolean(session); },
     matches(value) { return Boolean(session && value !== undefined && value === session); },
     lock() { session = undefined; challenges.delete('bind'); },

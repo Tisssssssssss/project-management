@@ -63,5 +63,37 @@
       }
     } catch (error) { toast(error.message); }
   }
-  window.YantaiPreferences = { reminders, memory };
+  async function mail() {
+    try {
+      const config = await call(yantaiFiles.mailSettings());
+      modal('邮箱发信服务', '<div class="field full"><p>已预填 QQ 邮箱参数。请填写完整的发件 QQ 邮箱地址和 SMTP 授权码。授权码会由系统加密保存。</p></div>' +
+        field('SMTP 服务器', 'host', 'text', config.host || 'smtp.qq.com') +
+        select('端口', 'port', [['465','465 · TLS'],['587','587 · STARTTLS']]) +
+        field('SMTP 用户名', 'username', 'text', config.username || '') +
+        field('应用密码或授权码', 'password', 'password') +
+        field('发件邮箱', 'from', 'email', config.from || config.username || ''), () => {}, { readonly: true, drawer: true });
+      const form = document.querySelector('.dialog form');
+      form.elements.port.value = String(config.port || 465);
+      form.querySelector('.draft-status').textContent = '';
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'primary';
+      button.textContent = '验证并保存';
+      form.querySelector('.formfoot').append(button);
+      button.onclick = async () => {
+        button.disabled = true;
+        form.querySelector('.formerror').textContent = '';
+        try {
+          const values = Object.fromEntries(new FormData(form));
+          values.from ||= values.username;
+          await call(yantaiFiles.saveMailSettings({ ...values, port: Number(values.port) }));
+          form.querySelector('.cancel').click();
+          toast('邮件服务已配置，可发送验证码');
+        } catch (error) { form.querySelector('.formerror').textContent = error.message; }
+        finally { button.disabled = false; }
+      };
+    } catch (error) { toast(error.message); }
+  }
+
+  window.YantaiPreferences = { reminders, memory, mail };
 })();

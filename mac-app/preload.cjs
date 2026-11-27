@@ -6,6 +6,8 @@ contextBridge.exposeInMainWorld('yantaiFiles',Object.freeze({
  memoryRead:value=>ipcRenderer.invoke('memory:read',value),
  memoryWrite:value=>ipcRenderer.invoke('memory:write',value),
  memoryDelete:id=>ipcRenderer.invoke('memory:delete',id),
+ mailSettings:()=>ipcRenderer.invoke('mail:settings'),
+ saveMailSettings:value=>ipcRenderer.invoke('mail:save',value),
  reminderSettings:()=>ipcRenderer.invoke('reminders:get'),
  saveReminderSettings:value=>ipcRenderer.invoke('reminders:set',value),
  workspaceReady:()=>ipcRenderer.invoke('workspace:ready'),

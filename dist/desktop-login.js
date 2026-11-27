@@ -6,6 +6,8 @@ const send = form.querySelector('[data-send-code]');
 const registration = form.querySelector('[data-register]');
 const refresh = form.querySelector('[data-captcha-refresh]');
 const captchaImage = refresh.querySelector('img');
+const strength = form.querySelector('#password-strength');
+const match = form.querySelector('#password-match');
 const forgot = form.querySelector('[data-forgot]');
 const back = form.querySelector('[data-back]');
 const skip = form.querySelector('[data-skip]');
@@ -15,7 +17,7 @@ let account, mode, busy = false, resendAt = 0, countdown, captchaId, challengeVe
 
 const labels = {
   login: ['登录工作区', '使用本机账号进入项目工作台。', '登录'],
-  register: ['用户注册', '创建本机账号并验证邮箱。已有项目会继续保存在这个工作区。', '注册并登录'],
+  register: ['用户注册', '', '注册并登录'],
   bind: ['绑定验证邮箱', '验证后的邮箱可用于重设本机账号密码。', '验证并进入'],
   reset: ['重设登录密码', '填写已验证的邮箱，输入验证码及新密码。', '重设密码'],
 };
@@ -30,7 +32,7 @@ function tick() {
   clearTimeout(countdown);
   const seconds = Math.max(0, Math.ceil((resendAt - Date.now()) / 1000));
   send.textContent = seconds ? `${seconds} 秒后重发` : '发送验证码';
-  send.disabled = busy || seconds > 0 || !account?.mailReady || (mode === 'register' && account.configured);
+  send.disabled = busy || seconds > 0 || !email.value.trim() || !email.validity.valid;
   if (seconds) countdown = setTimeout(tick, 500);
 }
 
@@ -39,7 +41,9 @@ function show(next) {
   document.querySelector('.login-card').dataset.mode = mode;
   const [title, description, action] = labels[mode];
   document.querySelector('#heading').textContent = title;
-  document.querySelector('#description').textContent = description;
+  const introduction = document.querySelector('#description');
+  introduction.textContent = description;
+  introduction.hidden = !description;
   const verify = mode !== 'login';
   visible(username, ['login', 'register'].includes(mode));
   visible(password, mode !== 'bind');
@@ -56,6 +60,7 @@ function show(next) {
   password.minLength = mode === 'login' ? 0 : 8;
   password.value = '';
   confirmation.value = '';
+  updatePasswordFeedback();
   code.value = '';
   registration.hidden = mode !== 'login';
   forgot.hidden = mode !== 'login';
@@ -73,6 +78,29 @@ function show(next) {
   (mode === 'register' || mode === 'login' ? username : email).focus();
   void refreshCaptcha();
 }
+
+function updatePasswordFeedback() {
+  const value = password.value;
+  strength.hidden = password.disabled || !value;
+  if (value) {
+    const types = [/\p{Ll}/u, /\p{Lu}/u, /\p{N}/u, /[^\p{L}\p{N}\s]/u].filter(pattern => pattern.test(value)).length;
+    const simple = new Set(value).size < 5 || /^(?:12345678|87654321|password|qwerty|abcdefgh)/i.test(value);
+    const level = value.length < 8 || simple ? 1 : value.length >= 12 && types >= 3 ? 3 : value.length >= 10 || types >= 2 ? 2 : 1;
+    strength.dataset.level = level;
+    strength.querySelector('[data-strength-label]').textContent = '密码强度：' + ['弱','中','强'][level - 1];
+  }
+  const compare = !confirmation.disabled && Boolean(confirmation.value);
+  const mismatch = compare && confirmation.value !== value;
+  match.hidden = !compare;
+  match.textContent = compare ? (mismatch ? '两次密码不一致' : '两次密码一致') : '';
+  match.dataset.match = mismatch ? 'no' : 'yes';
+  confirmation.setCustomValidity(mismatch ? '两次密码不一致' : '');
+  if (mismatch) confirmation.setAttribute('aria-invalid', 'true');
+  else confirmation.removeAttribute('aria-invalid');
+}
+password.addEventListener('input', updatePasswordFeedback);
+confirmation.addEventListener('input', updatePasswordFeedback);
+email.addEventListener('input', tick);
 
 function needsCaptcha() {
   return ['login','register'].includes(mode);
@@ -141,6 +169,14 @@ back.onclick = () => { if (!busy) show('login'); };
 skip.onclick = () => { if (!busy) enter(); };
 send.onclick = async () => {
   if (busy || !email.reportValidity()) return;
+  if (mode === 'register' && account.configured) {
+    feedback.textContent = '本机已有账号。请登录后到「设置与备份 → 验证邮箱」绑定邮箱。';
+    return;
+  }
+  if (!account.mailReady) {
+    feedback.textContent = '邮件服务尚未配置。已有账号可登录后，在「设置与备份 → 邮箱发信服务」配置 SMTP。';
+    return;
+  }
   busy = true;
   button.disabled = true;
   tick();

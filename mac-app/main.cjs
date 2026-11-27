@@ -1,7 +1,8 @@
-const {app,BrowserWindow,Menu,dialog,shell,screen,ipcMain,Notification,Tray,powerMonitor}=require('electron');
+const {app,BrowserWindow,Menu,dialog,shell,screen,ipcMain,Notification,Tray,powerMonitor,safeStorage}=require('electron');
 const fs=require('node:fs'),path=require('node:path');
 const { createHash, randomUUID } = require('node:crypto');
 const {startService, validate}=require('./service.cjs');
+const {mailSettings,saveMailSettings}=require('./account-mail.cjs');
 const {xlsx}=require('./xlsx.cjs');
 const {reminderSettings}=require('./reminders.cjs');
 const {localMemory}=require('./memory.cjs');
@@ -21,7 +22,7 @@ async function start(){
  installFileHandlers();
  css=fs.readFileSync(path.join(__dirname,'desktop.css'),'utf8');
  if (!isMac) css += '\n:root{--desktop-title-height:0px}body:before{display:none}';
- service=await startService({directory:path.join(folder,'data'),assets:path.join(__dirname,'runtime/dist'),accountDirectory:folder});
+ service=await startService({directory:path.join(folder,'data'),assets:path.join(__dirname,'runtime/dist'),accountDirectory:folder,unlockMailSecret:bytes=>safeStorage.decryptString(bytes)});
  const backups=path.join(folder,'backups');fs.mkdirSync(backups,{recursive:true,mode:0o700});await service.backup(path.join(backups,'startup-'+new Date().toISOString().replace(/[:.]/g,'-')+'.sqlite3'));const files=fs.readdirSync(backups).filter(f=>f.startsWith('startup-')).sort();for(const f of files.slice(0,-14))fs.unlinkSync(path.join(backups,f));
  Menu.setApplicationMenu(Menu.buildFromTemplate([
  {label:app.name,submenu:[{role:'about'},{type:'separator'},{label:'打开数据与备份目录',click:()=>{if(service.isUnlocked())shell.openPath(folder)}},{label:'退出登录',click:lockWorkspace},...(isMac?[{type:'separator'},{role:'hide'},{role:'hideOthers'},{role:'unhide'}]:[]),{type:'separator'},{role:'quit'}]},
@@ -245,6 +246,17 @@ function installFileHandlers(){
  ipcMain.handle('memory:read', result(value => memory.read(value)));
  ipcMain.handle('memory:write', result(value => memory.write(value)));
  ipcMain.handle('memory:delete', result(id => memory.remove(id)));
+ ipcMain.handle('mail:settings', result(() => mailSettings(folder)));
+ let savingMail = false;
+ ipcMain.handle('mail:save', result(async config => {
+  if (savingMail) throw Error('正在验证邮件服务');
+  if (!safeStorage.isEncryptionAvailable()) throw Error('系统凭据保护不可用，未保存授权码');
+  savingMail = true;
+  try {
+   await saveMailSettings(folder, config, text => safeStorage.encryptString(text));
+   await service.reloadMail();
+  } finally { savingMail = false; }
+ }));
  ipcMain.handle('reminders:get', result(() => ({ ...reminders.value, supported: Notification.isSupported() })));
  ipcMain.handle('reminders:set', result(settings => reminders.update(settings)));
  ipcMain.handle('workspace:ready', result(() => navigateReminder()));

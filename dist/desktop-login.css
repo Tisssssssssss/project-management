@@ -30,3 +30,14 @@ body:has(.login-card){height:auto!important;overflow:auto!important;box-sizing:b
  .login-card[data-mode="register"] form{grid-template-columns:repeat(2,minmax(0,1fr))}
  .login-card[data-mode="register"] form>:not(label:has([name="password"],[name="confirmation"])){grid-column:1/-1}
 }
+.login-card[data-mode="login"] .login-actions{justify-content:space-between}
+.captcha-refresh:not(:has(img:not([hidden])))::before{content:"↻";font-size:18px}
+.password-indicator{display:flex;align-items:center;gap:6px;min-width:0;font-size:11px;color:#536983}
+.password-bars{display:inline-flex;gap:2px}
+.password-bars i{width:11px;height:3px;border-radius:2px;background:#d4dfef}
+.password-indicator[data-level="1"] i:first-child{background:#b35448}
+.password-indicator[data-level="2"] i:nth-child(-n+2){background:#9a6b2e}
+.password-indicator[data-level="3"] i{background:#357864}
+.password-indicator[data-match="no"]{color:#9d3e36}
+.password-indicator[data-match="yes"]{color:#357864}
+.login-card[data-mode="register"] label{align-content:start}

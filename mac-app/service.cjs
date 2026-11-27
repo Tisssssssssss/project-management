@@ -5,9 +5,9 @@ const {localAccount}=require('./local-account.cjs');
 const {accountMail}=require('./account-mail.cjs');
 const {accountCaptcha}=require('./account-captcha.cjs');
 function validate(d){if(!d||d.schemaVersion!==3||!Array.isArray(d.projects)||!Array.isArray(d.tasks)||!Array.isArray(d.ledger))throw Error('工作空间格式无效');const ids=new Set;for(const p of d.projects){if(!p.id||!p.name?.trim()||!p.unit?.trim()||ids.has(p.id)||!Array.isArray(p.events))throw Error('项目数据无效');ids.add(p.id)}for(const r of d.ledger)if(!ids.has(r.pid)||!Number.isSafeInteger(r.cents)||r.cents<0)throw Error('金额记录无效');for(const t of d.tasks)if(t.pid&&!ids.has(t.pid))throw Error('待办关联无效');}
-async function startService({directory,assets,accountDirectory,sendAccountCode}){
+async function startService({directory,assets,accountDirectory,sendAccountCode,unlockMailSecret}){
  const captcha = accountDirectory ? accountCaptcha() : null;
- const account = accountDirectory ? await localAccount(accountDirectory, sendAccountCode ?? await accountMail(accountDirectory)) : null;
+ const account = accountDirectory ? await localAccount(accountDirectory, sendAccountCode ?? await accountMail(accountDirectory, unlockMailSecret)) : null;
  fs.mkdirSync(directory,{recursive:true,mode:0o700});const dbPath=path.join(directory,'workspace.sqlite3'),db=new DatabaseSync(dbPath);db.exec('PRAGMA journal_mode=WAL; PRAGMA busy_timeout=5000; CREATE TABLE IF NOT EXISTS snapshots (revision INTEGER PRIMARY KEY, created TEXT DEFAULT CURRENT_TIMESTAMP, payload TEXT NOT NULL)');
  const read=()=>{const row=db.prepare('SELECT revision,payload FROM snapshots ORDER BY revision DESC LIMIT 1').get();return {revision:row?.revision||0,data:row?JSON.parse(row.payload):{schemaVersion:3,modelVersion:3,projects:[],ledger:[],tasks:[],finance:[],audit:[]}}};
  function replace(data, revision) {
@@ -138,6 +138,6 @@ async function startService({directory,assets,accountDirectory,sendAccountCode})
   }catch(e){json(400,{error:e.message||'操作失败'})}
  });
  await new Promise((resolve,reject)=>{server.once('error',reject);server.listen(0,'127.0.0.1',resolve)});origin=`http://127.0.0.1:${server.address().port}`;
- return {origin,isUnlocked:()=>!account||account.unlocked,lock:()=>account?.lock(),launch:origin+'/launch?key='+token,read,replace,snapshotRetention,pruneSnapshots,compactSnapshots,dbPath,async backup(file){await backup(db,file)},async close(){await new Promise(r=>server.close(r));db.close()}};
+ return {origin,async reloadMail(){if(account)account.setMail(await accountMail(accountDirectory,unlockMailSecret))},isUnlocked:()=>!account||account.unlocked,lock:()=>account?.lock(),launch:origin+'/launch?key='+token,read,replace,snapshotRetention,pruneSnapshots,compactSnapshots,dbPath,async backup(file){await backup(db,file)},async close(){await new Promise(r=>server.close(r));db.close()}};
 }
 module.exports={startService,validate};

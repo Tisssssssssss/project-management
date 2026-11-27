@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>砚台泼墨</title>
-<link rel="stylesheet" href="/desktop-login.css?v=166">
-<script src="/desktop-login.js?v=166" defer></script>
+<link rel="stylesheet" href="/desktop-login.css?v=167">
+<script src="/desktop-login.js?v=167" defer></script>
 </head>
 <body>
 <main class="login-card">
@@ -14,15 +14,16 @@
   <p id="description">使用本机账号进入项目工作台。</p>
   <form>
     <label>账号<input name="username" autocomplete="username" maxlength="64" required autofocus></label>
-    <label>密码<input name="password" type="password" autocomplete="current-password" maxlength="128" required></label>
-    <label hidden>再次输入密码<input name="confirmation" type="password" autocomplete="new-password" minlength="8" maxlength="128"></label>
+    <label>密码<input name="password" type="password" autocomplete="current-password" maxlength="128" aria-describedby="password-strength" required>
+      <span id="password-strength" class="password-indicator" role="status" hidden><span class="password-bars" aria-hidden="true"><i></i><i></i><i></i></span><span data-strength-label></span></span></label>
+    <label hidden>再次输入密码<input name="confirmation" type="password" autocomplete="new-password" minlength="8" maxlength="128" aria-describedby="password-match"><span id="password-match" class="password-indicator" role="status" hidden></span></label>
     <label data-email hidden>邮箱<input name="email" type="email" autocomplete="email" maxlength="254"></label>
     <label data-code hidden>邮箱验证码
       <span class="verification-code"><input name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6"><button type="button" class="secondary" data-send-code>发送验证码</button></span>
     </label>
     <label data-captcha-field hidden>随机校验码
       <span class="verification-code"><input name="captcha" inputmode="numeric" autocomplete="off" pattern="[0-9]{4}" maxlength="4">
-      <button type="button" class="secondary captcha-refresh" data-captcha-refresh aria-label="刷新随机校验码" title="点击图片刷新"><img alt="四位随机校验码" hidden><span>刷新</span></button></span>
+      <button type="button" class="secondary captcha-refresh" data-captcha-refresh aria-label="更换随机校验码" title="点击图片更换校验码"><img alt="四位随机校验码" hidden></button></span>
     </label>
     <p class="notice" role="status"></p>
     <p class="feedback" role="alert"></p>

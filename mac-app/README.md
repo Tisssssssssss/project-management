@@ -1,4 +1,4 @@
-# 砚台泼墨 · Mac 本机正式版 1.3.3
+# 砚台泼墨 · Mac 本机正式版 1.3.4
 
 运行产物：`out/砚台泼墨.app`。本机安装目录：`~/Applications/砚台泼墨.app`。
 
@@ -80,7 +80,9 @@ py -3.12 -m venv $mem0Runtime
 
 ## 邮箱验证和密码重设
 
-在工作区目录添加 `smtp.json`，Mac 默认是 `~/Library/Application Support/YantaiInk/`，Windows 默认是 `%APPDATA%\YantaiInk\`。已登录时可以从 App 菜单打开数据与备份目录；首次注册前可在 Finder 或资源管理器按以上路径打开。完成后彻底退出并重新打开 App。邮件服务商提供的设置示例：
+已有本机账号可登录后打开「设置与备份 → 邮箱发信服务」。QQ 邮箱预填 `smtp.qq.com` 和 465（TLS）。填入完整的发件 QQ 邮箱地址及启用 SMTP 后生成的授权码，然后选择「验证并保存」。系统会加密保存授权码，保存成功后立即生效。随后打开「验证邮箱」完成绑定。
+
+全新工作区首次注册前，可在工作区目录添加 `smtp.json`，Mac 默认是 `~/Library/Application Support/YantaiInk/`，Windows 默认是 `%APPDATA%\YantaiInk\`。已登录时可以从 App 菜单打开数据与备份目录；首次注册前可在 Finder 或资源管理器按以上路径打开。完成后彻底退出并重新打开 App。邮件服务商提供的设置示例：
 
 ```json
 {
