@@ -41,7 +41,7 @@ modal=function(title,fields,submit,opts={}){
  const industry=form.elements.namedItem('bu'),customIndustry=form.elements.namedItem('industryOther');
  if(industry&&customIndustry){const updateIndustry=()=>{const show=industry.value==='其他';customIndustry.closest('label').style.display=show?'':'none';customIndustry.required=show;customIndustry.maxLength=40;customIndustry.placeholder='请输入具体行业，如能源、交通';};industry.addEventListener('change',updateIndustry);updateIndustry();}
  const draft=()=>{if(!opts.readonly&&changed){try{localStorage.setItem(dkey,JSON.stringify(Object.fromEntries(new FormData(form))));}catch{}}};
- const close=()=>{if(submitting)return;draft();$('#modal').innerHTML='';draftClose=null;prior?.focus()};draftClose=close;
+ const close=()=>{if(submitting||opts.canClose?.()===false)return;draft();$('#modal').innerHTML='';draftClose=null;prior?.focus()};draftClose=close;
  $('.close').onclick=close;$('.cancel').onclick=close;$('.overlay').onclick=e=>{if(e.target===$('.overlay'))close()};form.oninput=()=>{changed=true;draft();$('.draft-status').textContent='草稿已暂存'};
  form.onsubmit=async e=>{e.preventDefault();if(submitting||opts.readonly)return;const before=jsonCopy(data),uiBefore={selected,tab},v=Object.fromEntries(new FormData(form));submitting=true;const btn=form.querySelector('[type=submit]');btn.disabled=true;btn.textContent='正在保存…';$('.formerror').textContent='';try{for(const k of ['name','unit','title'])if(k in v&&!v[k].trim())throw Error('必填项不能只包含空格');await submit(v);syncFinance(data);await persist();savedData=jsonCopy(data);localStorage.removeItem(dkey);changed=false;submitting=false;close();render();toast('已保存 · 本地数据库')}catch(err){data=before;selected=uiBefore.selected;tab=uiBefore.tab;$('.formerror').textContent=err.message;submitting=false;btn.disabled=false;btn.textContent='重试保存';draft()}};
  $('.dialog input, .dialog textarea, .dialog select, .dialog button')?.focus();
@@ -99,6 +99,22 @@ function decorate(){
  if(document.body.classList.contains('screen-mode')){const el=document.querySelector('.exit-screen');el.textContent='退出汇报模式 ↙'}
 }
 render=function(){if(!ready)return;old.render();decorate()};
+window.YantaiImportWorkspace = Object.freeze({
+ revision: () => revision,
+ async commit(expected, apply) {
+  if (busy || revision !== expected) throw Error('工作区有变更，请重新打开导入并确认预览。');
+  const before = jsonCopy(data);
+  try {
+   const result = apply(note);
+   await persist();
+   savedData = jsonCopy(data);
+   return result;
+  } catch (error) {
+   data = before;
+   throw error;
+  }
+ }
+});
 // Model-only helpers are exposed for deterministic regression tests.
 window.YunchengV3={stageAt,cents,validate,migrate,archivedAt,setPeriod:value=>{period=value;offset=0},getPeriodOffset:()=>offset};
 try{const res=await fetch('/api/workspace');if(!res.ok)throw Error('本地数据库服务尚未连接');const r=await res.json();revision=r.revision;const original=JSON.stringify(r.data);data=migrate(r.data||data);if(original!==JSON.stringify(data))await persist();savedData=jsonCopy(data);ready=true;render()}catch(err){$('#app').innerHTML=`<main class="startup-error"><h1>暂时无法打开工作空间</h1><p>${esc(err.message)}</p><p>请启动本地服务，然后刷新。原浏览器数据不会被清除。</p><button onclick="location.reload()">重新连接</button></main>`}

@@ -1,5 +1,6 @@
 const {app,BrowserWindow,Menu,dialog,shell,screen,ipcMain}=require('electron');
 const fs=require('node:fs'),path=require('node:path');
+const { createHash, randomUUID } = require('node:crypto');
 const {startService}=require('./service.cjs');
 const {createFiles}=require('./files.cjs');
 const { createBackup, inspectBackup, restoreBackup } = require('./workspace-backup.cjs');
@@ -117,6 +118,62 @@ app.on('activate',()=>{if(!win&&service)createWindow()});app.on('window-all-clos
 function installFileHandlers(){
  const secure=(event)=>{if(!win||event.sender!==win.webContents||event.senderFrame!==win.webContents.mainFrame||new URL(event.senderFrame.url).origin!==service.origin)throw Error('文件操作来源无效');};
  const result=fn=>async(event,arg)=>{try{secure(event);return {ok:true,value:await fn(arg)}}catch(e){return {ok:false,error:e.message}}};
+ const limit = 10 * 1024 * 1024;
+ let pendingImport;
+ let pickingImport = false;
+ async function readOffice(filename) {
+  const handle = await fs.promises.open(filename, 'r');
+  try {
+   const stat = await handle.stat();
+   if (!stat.isFile() || stat.size > limit) throw Error('请选择 10 MB 以内的 Excel 或 Word 文件');
+   const buffer = Buffer.alloc(stat.size + 1);
+   let offset = 0;
+   while (offset < buffer.length) {
+    const { bytesRead } = await handle.read(buffer, offset, buffer.length - offset, null);
+    if (!bytesRead) break;
+    offset += bytesRead;
+   }
+   if (offset !== stat.size) throw Error('文件正在变更，请重新选择');
+   return buffer.subarray(0, offset);
+  } finally {
+   await handle.close();
+  }
+ }
+ ipcMain.handle('files:pick-import', result(async () => {
+  if (pickingImport) throw Error('文件选择窗口已经打开');
+  pickingImport = true;
+  try {
+   const choice = await dialog.showOpenDialog(win, {
+    title: '导入 Excel 或 Word', properties: ['openFile'],
+    filters: [{ name: 'Excel / Word', extensions: ['xlsx', 'docx'] }],
+   });
+   if (choice.canceled) return null;
+   const filename = await fs.promises.realpath(choice.filePaths[0]);
+   if (!/\.(xlsx|docx)$/i.test(filename)) throw Error('请选择 .xlsx 或 .docx 文件');
+   const bytes = await readOffice(filename);
+   const digest = createHash('sha256').update(bytes).digest('hex');
+   pendingImport = { filename, token: randomUUID(), digest };
+   return { name: path.basename(filename), bytes, digest, token: pendingImport.token };
+  } finally {
+   pickingImport = false;
+  }
+ }));
+ ipcMain.handle('files:attach-import', result(async token => {
+  const pending = pendingImport;
+  if (!pending || pending.token !== token) throw Error('导入已过期，请重新选择文件');
+  const bytes = await readOffice(pending.filename);
+  if (pendingImport !== pending || createHash('sha256').update(bytes).digest('hex') !== pending.digest) {
+   throw Error('文件已变更，请重新选择文件');
+  }
+  pending.link ??= fileLinks.register(pending.filename);
+  return pending.link;
+ }));
+ ipcMain.handle('files:discard-import', result(token => {
+  if (pendingImport?.token === token && pendingImport.link) {
+   fileLinks.unregister(pendingImport.link.fileId);
+   delete pendingImport.link;
+  }
+ }));
  ipcMain.handle('files:pick',result(async()=>{const r=await dialog.showOpenDialog(win,{title:'添加项目资料',properties:['openFile','multiSelections'],filters:[{name:'文档、表格和图片',extensions:['pdf','xls','xlsx','csv','doc','docx','ppt','pptx','txt','md','rtf','png','jpg','jpeg','gif','webp','heic','numbers','pages','key']}]});return r.canceled?[]:r.filePaths.map(f=>fileLinks.register(f))}));
  ipcMain.handle('files:link',result(async(name)=>{const r=await dialog.showOpenDialog(win,{title:'关联原文件：'+String(name).slice(0,160),properties:['openFile']});if(r.canceled)return null;return fileLinks.register(r.filePaths[0])}));
  ipcMain.handle('files:open',result(async(fileId)=>{const filename=fileLinks.resolve(fileId),error=await shell.openPath(filename);if(error)throw Error(error);return true}));

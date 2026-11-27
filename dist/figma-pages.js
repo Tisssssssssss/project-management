@@ -58,6 +58,11 @@
       exportButton.classList.add('figma-library-export');
       toolbar.append(exportButton);
     }
+    if (window.yantaiFiles?.pickImport && window.YantaiOfficeImport) {
+      const importButton = actionButton('导入 Excel / Word', window.YantaiOfficeImport.open);
+      importButton.classList.add('figma-library-import', 'primary');
+      toolbar.append(importButton);
+    }
     headingActions?.remove();
     scroll.replaceChildren(panel);
   }
