@@ -53,16 +53,19 @@
     heading.querySelector('h1')?.replaceChildren('资料库');
     const headingActions = heading.querySelector('.actions');
     const exportButton = headingActions?.querySelector('[data-action="export"]');
+    const actions = document.createElement('div');
+    actions.className = 'figma-library-actions';
     if (exportButton) {
       exportButton.textContent = '导出工作区 JSON';
-      exportButton.classList.add('figma-library-export');
-      toolbar.append(exportButton);
+      exportButton.classList.add('figma-library-action');
+      actions.append(exportButton);
     }
     if (window.yantaiFiles?.pickImport && window.YantaiOfficeImport) {
       const importButton = actionButton('导入 Excel / Word', window.YantaiOfficeImport.open);
-      importButton.classList.add('figma-library-import', 'primary');
-      toolbar.append(importButton);
+      importButton.classList.add('figma-library-action', 'figma-library-import');
+      actions.append(importButton);
     }
+    if (actions.childElementCount) toolbar.append(actions);
     headingActions?.remove();
     scroll.replaceChildren(panel);
   }

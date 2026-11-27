@@ -506,8 +506,15 @@
   gap: 12px;
   padding-inline: 22px;
 }
-.unified-layout .figma-library-panel .figma-library-export {
+.unified-layout .figma-library-panel .figma-library-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
   margin-inline-start: auto;
+}
+.unified-layout .figma-library-panel .figma-library-action {
+  min-height: 36px;
+  white-space: nowrap;
   padding: 6px 12px;
   background: #f8fbff;
   border: 1px solid var(--workspace-border);
@@ -588,11 +595,6 @@
 .record-drawer-finance .fields > .field:has([name="title"]) { grid-column: 1 / -1; }
 .record-drawer-finance .fields > .field:has(:is([name="value"], [name="unit"], [name="basis"])) { grid-column: span 2; }
 
-.figma-library-import {
-  min-height: 36px;
-  padding: 6px 12px;
-  white-space: nowrap;
-}
 .dialog.drawer.office-drawer { width: min(720px, 94vw) !important; }
 .dialog.office-drawer > form {
   display: flex;
