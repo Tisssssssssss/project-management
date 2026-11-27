@@ -22,8 +22,17 @@ const labels = {
   reset: ['重设登录密码', '填写已验证的邮箱，输入验证码及新密码。', '重设密码'],
 };
 
+const passwordToggles = [...form.querySelectorAll('.password-toggle')];
+function setPasswordVisibility(toggle, shown) {
+  document.getElementById(toggle.getAttribute('aria-controls')).type = shown ? 'text' : 'password';
+  toggle.setAttribute('aria-pressed', String(shown));
+}
+for (const toggle of passwordToggles) {
+  toggle.addEventListener('click', () => setPasswordVisibility(toggle, toggle.getAttribute('aria-pressed') === 'false'));
+}
+
 function visible(input, show) {
-  input.closest('label').hidden = !show;
+  input.closest('label, .password-field').hidden = !show;
   input.disabled = !show;
   input.required = show;
 }
@@ -51,11 +60,15 @@ function show(next) {
   visible(email, verify);
   visible(code, verify);
   visible(captcha, needsCaptcha());
-  const passwordLabel = password.closest('label');
-  passwordLabel.firstChild.textContent = mode === 'reset' ? '新密码' : '密码';
-  if (mode === 'reset') code.closest('label').after(passwordLabel);
-  else email.closest('label').before(passwordLabel);
-  passwordLabel.after(confirmation.closest('label'));
+  const passwordField = password.closest('.password-field');
+  passwordField.querySelector('label').textContent = mode === 'reset' ? '新密码' : '密码';
+  if (mode === 'reset') code.closest('label').after(passwordField);
+  else email.closest('label').before(passwordField);
+  passwordField.after(confirmation.closest('.password-field'));
+  for (const toggle of passwordToggles) {
+    setPasswordVisibility(toggle, false);
+    toggle.hidden = !['login', 'register'].includes(mode);
+  }
   password.autocomplete = mode === 'login' ? 'current-password' : 'new-password';
   password.minLength = mode === 'login' ? 0 : 8;
   password.value = '';

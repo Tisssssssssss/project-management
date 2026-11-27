@@ -28,7 +28,7 @@ body:has(.login-card){height:auto!important;overflow:auto!important;box-sizing:b
 .login-card[data-mode="register"] form{gap:9px 12px;margin-top:14px}
 @media(min-width:480px){
  .login-card[data-mode="register"] form{grid-template-columns:repeat(2,minmax(0,1fr))}
- .login-card[data-mode="register"] form>:not(label:has([name="password"],[name="confirmation"])){grid-column:1/-1}
+ .login-card[data-mode="register"] form>:not(.password-field){grid-column:1/-1}
 }
 .login-card[data-mode="login"] .login-actions{justify-content:space-between}
 .captcha-refresh:not(:has(img:not([hidden])))::before{content:"↻";font-size:18px}
@@ -41,3 +41,11 @@ body:has(.login-card){height:auto!important;overflow:auto!important;box-sizing:b
 .password-indicator[data-match="no"]{color:#9d3e36}
 .password-indicator[data-match="yes"]{color:#357864}
 .login-card[data-mode="register"] label{align-content:start}
+
+.password-field{display:grid;align-content:start;gap:5px;min-width:0}
+.password-control{position:relative;min-width:0}
+.password-control:has(.password-toggle:not([hidden])) input{padding-inline-end:46px}
+.password-toggle{position:absolute;inset-inline-end:5px;top:50%;transform:translateY(-50%);display:grid;place-items:center;width:32px;height:32px;min-height:0;padding:0;background:transparent;color:#536983}
+.password-toggle:hover,.password-toggle[aria-pressed="true"]{background:#eaf1fc;color:#255bc1}
+.password-toggle svg{width:18px;height:18px}
+.password-toggle[aria-pressed="false"] .eye-slash{display:none}
