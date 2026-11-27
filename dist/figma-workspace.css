@@ -518,3 +518,72 @@
   padding-inline: 22px 12px;
 }
 .unified-layout .figma-library-panel .figma-record-row strong { font-size: 15px; }
+
+/* Record drawers share a compact field grid and a separately scrollable body. */
+.dialog.record-drawer .dialoghead { flex: none; padding: 15px 24px !important; }
+.dialog.record-drawer .dialoghead .eyebrow { display: none; }
+.dialog.record-drawer > form {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  padding: 0;
+  overflow: hidden;
+}
+.dialog.record-drawer form > .fields {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  align-content: start;
+  padding: 14px 24px !important;
+  gap: 8px 14px !important;
+}
+.dialog.record-drawer .field { min-width: 0; gap: 4px; }
+.dialog.record-drawer .field :is(input, select) {
+  width: 100%;
+  min-height: 36px !important;
+  height: 36px !important;
+  padding-block: 5px !important;
+}
+.dialog.record-drawer .field :is(select, input[type="date"], input[type="time"]) {
+  padding-right: 34px !important;
+  background-repeat: no-repeat;
+  background-size: 16px;
+  background-position: right 12px center;
+}
+.dialog.record-drawer .field select {
+  appearance: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%235d7089' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m4 6 4 4 4-4'/%3E%3C/svg%3E");
+}
+.dialog.record-drawer .field input[type="date"] {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%235d7089' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='2.75' y='4' width='10.5' height='9.5' rx='1.5'/%3E%3Cpath d='M5.5 2.5v3m5-3v3M3 7h10'/%3E%3C/svg%3E");
+}
+.dialog.record-drawer .field input[type="time"] {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%235d7089' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='8' cy='8' r='5.5'/%3E%3Cpath d='M8 5v3l2 1.5'/%3E%3C/svg%3E");
+}
+.dialog.record-drawer .field input:is([type="date"], [type="time"]) {
+  position: relative;
+}
+.dialog.record-drawer .field input::-webkit-calendar-picker-indicator {
+  position: absolute;
+  inset: 0 0 0 auto;
+  width: 36px;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.dialog.record-drawer .field textarea {
+  height: 58px;
+  min-height: 58px !important;
+  resize: vertical;
+}
+.dialog.record-drawer .formfoot {
+  flex: none;
+  position: static;
+  padding: 10px 24px !important;
+}
+.dialog.record-drawer-finance form > .fields { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+.record-drawer-finance .fields > .field { grid-column: span 3; }
+.record-drawer-finance .fields > .field:has([name="title"]) { grid-column: 1 / -1; }
+.record-drawer-finance .fields > .field:has(:is([name="value"], [name="unit"], [name="basis"])) { grid-column: span 2; }

@@ -6,6 +6,14 @@
 
 正式 App 安装于 `~/Applications/砚台泼墨.app`，使用独立数据目录并导入网页数据库副本。原网页保留；两者不自动双向同步，建议使用 App 作为后续登记入口。构建、备份与限制见 [Mac App 说明](mac-app/README.md)。
 
+## Windows 安装版
+
+在 Windows 10/11 64 位（x64）电脑上运行 `YantaiInk-Setup-1.2.31-x64.exe`。安装到当前用户，安装后从开始菜单打开「砚台泼墨」。Windows 工作区存放在 `%APPDATA%\YantaiInk`，首次打开会创建空工作区。
+
+如需从 Mac 迁移，在 Mac 选择「文件 → 完整工作区备份」，将生成的整个备份文件夹复制到 Windows，再选择「文件 → 从完整工作区备份恢复」。需要迁移附件原件时，导出前勾选「包含附件原件」。
+
+构建需要 Node.js 22.12 或更高版本。执行 `npm --prefix win-app ci` 和 `npm --prefix win-app run build`，安装包生成在 `win-app/out/`。
+
 ## 独立 Mac App Demo
 
 演示应用位于 `mac-demo/out/砚台泼墨 Demo.app`，与正式数据库及服务隔离，仅使用虚构项目。构建、数据路径与限制见 [桌面 Demo 说明](mac-demo/README.md)。正式网页入口及启动方式保持不变。
@@ -54,6 +62,14 @@ npx esbuild pie-entry.tsx --bundle --minify --format=iife --outfile=../../dist/r
 每次正式程序更新，都同步维护本文件，并与代码放在同一次提交中。更新记录说明日期、变化、验证及限制；运行入口、依赖或配置发生变化时，同时更新使用说明。
 
 ## 更新记录
+
+### 2026-11-27 · Windows 安装版 1.2.31
+
+新增 Windows x64 用户级安装包，复用现有项目台账、录入抽屉、Excel 导出及工作区备份功能。Windows 使用系统标题栏和窗口按钮。已在 Mac 上校验安装包与内嵌程序，并使用包内资源通过五个主页面、组合筛选及 Excel 导出的隔离回归。安装包未做 Authenticode 签名，Windows 实机安装和运行待验收。
+
+### 2026-11-23 · 紧凑录入抽屉（Mac 1.2.31）
+
+统一进展更新、记录金额和记录竞争分析的字段间距、图标和操作栏。Mac 最小窗口在 100% 和 120% 缩放下通过隔离布局检查。
 
 ### 2026-11-23 · 回到 Mac 1.2.29
 

@@ -1,0 +1,6 @@
+{
+  "name": "yantai-ink-windows-build",
+  "private": true,
+  "scripts": { "build": "node build.cjs" },
+  "devDependencies": { "electron-builder": "26.18.0" }
+}
