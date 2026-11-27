@@ -111,6 +111,78 @@
     return '';
   }
 
+  const ledgerColumns = {
+    amount: '金额', unit: '单位', kind: '金额类型', basis: '计费周期',
+    followup: '最近跟进日期', progress: '最新进展', next: '下一步行动', due: '截止日期',
+  };
+
+  function validDate(date) {
+    const parsed = new Date(date + 'T00:00:00Z');
+    return /^\d{4}-\d{2}-\d{2}$/.test(date) && Number.isFinite(+parsed) && parsed.toISOString().slice(0, 10) === date;
+  }
+
+  function planDetails(item) {
+    const v = item.details;
+    const project = item.project;
+    const day = today();
+    const firstDate = project?.createdDate || item.values.date || day;
+    const planned = { notes: [] };
+    if (v.progress) {
+      if (!validDate(v.followup) || v.followup < firstDate || v.followup > day) {
+        planned.notes.push('进展未选入：最近跟进日期须在登记日期与今天之间');
+      } else {
+        const [title, ...lines] = v.progress.split(/\r?\n/);
+        const body = lines.join('\n').trim();
+        if (project?.events?.some(event => event.date === v.followup && clean(event.title) === title.trim() && clean(event.body) === body)) {
+          planned.notes.push('相同进展已存在');
+        } else planned.progress = { date: v.followup, title: title.trim(), body };
+      }
+    }
+    if (v.amount) {
+      const kinds = { 预算: 'budget', 预算线索: 'budget', 报价: 'quote', 报价金额: 'quote', 合同: 'contract', 合同金额: 'contract', 合同签约: 'contract', 参考金额: 'reference' };
+      const bases = { 年度: 'annual', 年度服务费: 'annual', 月度: 'monthly', 月度服务费: 'monthly', 全周期: 'total', 全周期总额: 'total', 总额: 'total' };
+      try {
+        const kind = kinds[v.kind], basis = bases[v.basis];
+        if (!Object.hasOwn(kinds, v.kind) || !Object.hasOwn(bases, v.basis) || !['元', '万元'].includes(v.unit)) {
+          throw Error('须填写有效的金额类型、单位和计费周期');
+        }
+        const cents = window.YunchengV3.cents(v.amount, v.unit);
+        if (cents <= 0) throw Error('金额须大于 0');
+        if (project && data.ledger.some(row => row.pid === project.id && row.kind === kind && row.basis === basis && row.cents === cents)) {
+          planned.notes.push('相同金额已存在');
+        } else {
+          planned.amount = { kind, basis, cents, date: day, title: '台账导入 · ' + v.kind, confirmed: kind !== 'contract' && kind !== 'reference' };
+          planned.notes.push(kind === 'contract' ? '合同金额按导入日登记为待确认' : '金额按导入日登记');
+        }
+      } catch (error) {
+        planned.notes.push('金额未选入：' + error.message);
+      }
+    }
+    if (v.next) {
+      if (!validDate(v.due) || v.due < firstDate) {
+        planned.notes.push('待办未选入：须填写有效的截止日期');
+      } else if (project && data.tasks.some(task => task.pid === project.id && clean(task.title) === v.next && task.date === v.due)) {
+        planned.notes.push('相同待办已存在');
+      } else planned.task = { title: v.next, date: v.due };
+    }
+    return planned;
+  }
+
+  function appendDetails(project, plan, recordedAt, note) {
+    if (plan.progress) {
+      (project.events ??= []).push({ ...plan.progress, id: id(), type: '台账导入', source: '资料库导入', recordedAt, key: false });
+      note('导入项目进展', project.id, plan.progress.title);
+    }
+    if (plan.amount) {
+      data.ledger.push({ ...plan.amount, id: id(), pid: project.id, source: '台账导入 · 原表无金额发生日期', recordedAt, contractId: null });
+      note('导入金额报价', project.id, plan.amount.title);
+    }
+    if (plan.task) {
+      data.tasks.push({ ...plan.task, id: id(), pid: project.id, state: 'action', done: false, owner: project.owner || '我', createdDate: today() });
+      note('导入待办', project.id, plan.task.title);
+    }
+  }
+
   function open() {
     let busy = false;
     let file;
@@ -122,7 +194,7 @@
           <button type="button" data-office-template="xlsx">下载 Excel 模板</button>
           <button type="button" data-office-template="docx">下载 Word 模板</button>
         </div>
-        <p class="muted small">Excel 和 Word 均按项目台账排列，每行填写一个项目。金额、进展、待办和归档列供核对，可留空。</p>
+        <p class="muted small">Excel 和 Word 均按项目台账排列，每行填写一个项目。填写的金额、进展和待办可在预览中核对后导入。</p>
         <p class="muted small" data-template-status role="status" hidden></p>
         <h3>上传填写好的文件</h3>
         <div class="office-template-actions">
@@ -218,8 +290,8 @@
         </div>
         <details class="office-match"><summary>字段匹配 <span data-match-count></span></summary><div class="office-mapping"></div></details>
         <h3>项目预览</h3>
-        <p class="office-hint" data-office-reference hidden>金额、进展、待办和归档状态是参考列。本次写入项目基本信息。</p>
-        <p class="office-hint">已有项目默认跳过，登记日期沿用原记录。新项目未填写阶段或日期时，分别使用「需求调研」和今天。</p>
+        <p class="office-hint" data-office-reference hidden>可补录金额、进展和待办。原文件会关联到资料档案。台账未提供竞争分析字段，归档状态供核对。</p>
+        <p class="office-hint">已有项目默认只补录可导入的明细，基本信息沿用原记录。新项目未填写阶段或日期时，分别使用「需求调研」和今天。</p>
         <div class="office-rows"></div>
       </div>`, () => {}, { drawer: true, readonly: true, canClose: () => !importing });
     const dialog = document.querySelector('.dialog');
@@ -248,7 +320,7 @@
     apply.className = 'primary';
     apply.textContent = '确认导入';
     footer.append(apply);
-    let source, header, columns, mapping, model;
+    let source, header, columns, mapping, ledgerMapping, model;
 
     function setSource() {
       source = sources[Number(ui('[data-source]').value)];
@@ -262,8 +334,9 @@
     function setHeader() {
       header = Number(ui('[data-header]').value);
       columns = source.rows[header].values;
-      const referenceFields = ['金额', '金额类型', '计费周期', '最近跟进日期', '最新进展', '下一步行动', '截止日期', '归档状态'];
-      ui('[data-office-reference]').hidden = !columns.some(column => referenceFields.includes(alias(column)));
+      ledgerMapping = Object.fromEntries(Object.entries(ledgerColumns).map(([key, label]) =>
+        [key, columns.findIndex(column => alias(column) === label)]));
+      ui('[data-office-reference]').hidden = !Object.values(ledgerMapping).some(index => index >= 0);
       mapping = Object.fromEntries(keys.map(key => [key, columns.findIndex(value => fields[key].some(label => alias(label) === alias(value)))]));
       ui('.office-mapping').innerHTML = keys.map(key => `<label>${fields[key][0]}${key === 'name' || key === 'unit' ? ' *' : ''}<select data-map="${key}">${option(-1, '不导入')}${Array.from(columns, (value, i) => option(i, clean(value) || '第 ' + (i + 1) + ' 列')).join('')}</select></label>`).join('');
       ui('.office-mapping').querySelectorAll('select').forEach(select => { select.value = mapping[select.dataset.map]; });
@@ -287,6 +360,10 @@
           const value = sourceRow.values[mapping[key]];
           return [key, key === 'date' ? importDate(value, source.date1904) : clean(value)];
         })),
+        details: Object.fromEntries(Object.entries(ledgerMapping).map(([key, index]) => {
+          const value = sourceRow.values[index];
+          return [key, ['followup', 'due'].includes(key) ? importDate(value, source.date1904) : clean(value)];
+        })),
         choice: null,
       }));
       updateRows();
@@ -304,8 +381,10 @@
         item.project = matches.length === 1 ? matches[0] : null;
         const duplicate = counts.get(key) > 1 && item.values.name && item.values.unit;
         item.error = matches.length > 1 ? '工作区存在多个同名项目' : validateRow(item.values, item.project);
-        const defaultMode = item.error || duplicate || matches.length ? 'skip' : 'create';
-        const allowed = item.project ? ['skip', 'fill', 'update'] : ['skip', 'create'];
+        item.plan = planDetails(item);
+        item.hasDetails = Boolean(item.plan.progress || item.plan.amount || item.plan.task);
+        const defaultMode = item.error || duplicate ? 'skip' : item.project ? (item.hasDetails ? 'details' : 'skip') : 'create';
+        const allowed = item.project ? ['skip', ...(item.hasDetails ? ['details'] : []), 'fill', 'update'] : ['skip', 'create'];
         const choice = item.choice?.mode;
         const sameProject = item.choice?.key === key;
         item.mode = allowed.includes(choice) && (choice === 'skip' || sameProject) ? choice : defaultMode;
@@ -324,9 +403,22 @@
       }
     }
 
+    function rowModes(item) {
+      return item.project ? [['skip', '跳过'], ...(item.hasDetails ? [['details', '仅补录明细']] : []),
+        ['fill', '仅补空字段并导入明细'], ['update', '更新有值字段并导入明细']] : [['skip', '跳过'], ['create', '新增项目']];
+    }
+
+    function detailText(item) {
+      const { plan, details } = item;
+      return [plan.progress && '进展：' + details.followup + ' ' + details.progress,
+        plan.amount && '金额：' + [details.kind, details.amount + details.unit, details.basis].join(' '),
+        plan.task && '待办：' + details.next + ' · ' + details.due,
+        ...plan.notes].filter(Boolean).join(' ｜ ');
+    }
+
     function rowStatus(item) {
       if (item.duplicate) return '文件内同名 · 只选一行';
-      if (item.project) return item.mode === 'skip' ? '已有项目 · 默认跳过' : '已有项目 · 已选更新';
+      if (item.project) return item.mode === 'skip' ? '已有项目 · 跳过' : item.mode === 'details' ? '已有项目 · 补录明细' : '已有项目 · 已选更新';
       return item.mode === 'skip' ? '已跳过' : '可新增';
     }
 
@@ -334,12 +426,13 @@
       evaluate();
       ui('.office-rows').innerHTML = model.map((item, i) => {
         const title = item.values.name || '未填写项目名称';
-        const modes = item.project ? [['skip', '跳过'], ['fill', '仅补空字段'], ['update', '更新有值字段']] : [['skip', '跳过'], ['create', '新增项目']];
+        const modes = rowModes(item);
         return `<details class="office-row" data-row="${i}">
           <summary><span><strong>${text(title)}</strong><small>第 ${item.number} 行 · ${text(item.values.unit || '未填写客户单位')}</small></span>
           <span class="office-status ${item.error ? 'office-invalid' : ''}">${text(item.error || rowStatus(item))}</span></summary>
           <div class="office-row-body">
             <label>导入方式<select data-mode>${modes.map(([value, label]) => option(value, label)).join('')}</select></label>
+            <p class="office-hint office-ledger-detail" ${detailText(item) ? '' : 'hidden'}>${text(detailText(item))}</p>
             <div class="office-values">${keys.map(key => {
               const current = item.project?.[key === 'date' ? 'createdDate' : key];
               const value = item.values[key];
@@ -378,7 +471,8 @@
     function updateSummary() {
       const chosen = model.filter(item => item.mode !== 'skip' && !item.error);
       const creates = chosen.filter(item => item.mode === 'create').length;
-      summary.textContent = `新增 ${creates} · 更新 ${chosen.length - creates} · 跳过 ${model.length - chosen.length}`;
+      const detailCount = chosen.reduce((total, item) => total + ['progress', 'amount', 'task'].filter(key => item.plan[key]).length, 0);
+      summary.textContent = `新增 ${creates} · 更新 ${chosen.length - creates} · 跳过 ${model.length - chosen.length}` + (detailCount ? ` · 明细 ${detailCount}` : '');
       const errors = model.filter(item => item.error).length;
       const missingMapping = mapping.name < 0 || mapping.unit < 0;
       guidance.textContent = chosen.length ? (errors ? `${errors} 行待修正，确认时会跳过这些行。` : '') :
@@ -412,10 +506,13 @@
       ui('.office-rows').querySelectorAll('[data-row]').forEach((row, i) => {
         const current = model[i];
         const mode = row.querySelector('[data-mode]');
-        if (Boolean(mode.querySelector('option[value="fill"]')) !== Boolean(current.project)) {
-          const options = current.project ? [['fill', '仅补空字段'], ['update', '更新有值字段']] : [['create', '新增项目']];
-          mode.innerHTML = option('skip', '跳过') + options.map(([value, label]) => option(value, label)).join('');
+        const options = rowModes(current);
+        if ([...mode.options].map(option => option.value).join() !== options.map(([value]) => value).join()) {
+          mode.innerHTML = options.map(([value, label]) => option(value, label)).join('');
         }
+        const details = row.querySelector('.office-ledger-detail');
+        details.textContent = detailText(current);
+        details.hidden = !details.textContent;
         mode.value = current.mode;
         const status = row.querySelector('.office-status');
         status.classList.toggle('office-invalid', Boolean(current.error));
@@ -467,7 +564,7 @@
                 stageHistory: [{ id: id(), date, stage, recordedAt, source: '资料库导入' }],
               };
               data.projects.unshift(project);
-            } else {
+            } else if (item.mode !== 'details') {
               for (const key of ['owner', 'bu', 'type', 'background']) {
                 if (values[key] && (item.mode === 'update' || !clean(project[key]))) project[key] = values[key];
               }
@@ -475,6 +572,7 @@
                 (project.stageHistory ??= []).push({ id: id(), date: today(), stage: values.stage, recordedAt, source: '资料库导入' });
               }
             }
+            appendDetails(project, item.plan, recordedAt, note);
             project.files ??= [];
             if (attachment && !project.files.some(entry => !entry.deletedAt && entry.importDigest === file.digest)) project.files.push({ ...attachment });
             note('资料库导入', project.id, file.name);
