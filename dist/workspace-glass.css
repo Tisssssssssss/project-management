@@ -73,7 +73,7 @@
     background: transparent;
   }
   .unified-layout .window-ledger .tablewrap tbody tr.project:is(:hover, :focus-within) td,
-  .unified-layout .figma-library-list .figma-record-row:is(:hover, :focus-visible),
+  .unified-layout .figma-library-list .figma-library-entry:is(:hover, :focus-within),
   .unified-layout .figma-today .daily-task:is(:hover, :focus-within) {
     background: #f4fbffca;
   }

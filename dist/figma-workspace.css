@@ -520,6 +520,19 @@
   border: 1px solid var(--workspace-border);
   border-radius: 8px;
 }
+.unified-layout .figma-library-panel .figma-library-entry {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: 8px;
+  padding-inline-end: 22px;
+  border-top: 1px solid #e6edf4;
+}
+.unified-layout .figma-library-panel .figma-library-entry .figma-record-row {
+  border-top: 0;
+  background: transparent;
+  min-width: 0;
+}
 .unified-layout .figma-library-panel .figma-record-row {
   min-height: 88px;
   padding-inline: 22px 12px;

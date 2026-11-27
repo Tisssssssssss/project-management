@@ -20,6 +20,18 @@
     render();
   }
 
+  function confirmFileRemoval(project, file) {
+    modal('删除资料记录', `<div class="field full">
+      <strong>${esc(file.name)}</strong>
+      <p>删除后可在「${esc(project.name)} → 资料档案 → 已删除的文件记录」恢复。原文件仍保存在本机。</p>
+    </div>`, () => window.YunchengV3.setFileDeleted(getp(project.id), file, true));
+    const dialog = document.querySelector('.dialog');
+    dialog.querySelector('.eyebrow')?.remove();
+    dialog.querySelector('.draft-status').textContent = '';
+    dialog.querySelector('[type="submit"]').textContent = '确认删除';
+    dialog.querySelector('.cancel').focus();
+  }
+
   function library(content) {
     const scroll = content.querySelector('.workspace-scroll');
     const heading = content.querySelector('.heading');
@@ -46,7 +58,13 @@
         const row = actionButton('', () => openFiles(project));
         row.className = 'figma-record-row';
         row.innerHTML = `<span><strong>${esc(file.name)}</strong><small>${esc(project.name)} · ${Math.ceil(file.size / 1024)} KB</small></span><span class="figma-row-meta">${project.stage ? badge(project.stage) : '<span></span>'}${chevron}</span>`;
-        records.append(row);
+        const entry = document.createElement('div');
+        entry.className = 'figma-library-entry';
+        const remove = actionButton('删除', () => confirmFileRemoval(project, file));
+        remove.className = 'figma-library-action';
+        remove.setAttribute('aria-label', '删除 ' + file.name);
+        entry.append(row, remove);
+        records.append(entry);
       }
     }
     if (!records.children.length) records.insertAdjacentHTML('beforeend', '<p class="empty">此范围暂无资料</p>');
