@@ -60,7 +60,41 @@ return `<div class="panel pad"><h2>演示设置</h2><p class="muted">数据仅�
 function render(){const ns=[['◫','数据总览'],['▦','项目台账'],['☷','待办'],['▤','资料库']];const old={'数据总览':'工作台','待办':'待办与风险','资料库':'资料知识库'};$('#app').innerHTML=`<div class="layout"><aside class="sidebar"><div class="brand"><span class="logo">◒</span><span class="word">云程<span class="brand-dot">.</span></span></div><div class="subbrand"></div><div class="navlabel">工作空间</div>${ns.map(([i,n])=>{let dest=old[n]||n;return `<button aria-label="${n}" class="nav ${page===dest?'active':''}" data-nav="${dest}"><span>${i}</span><span class="label">${n}</span>${n==='项目台账'?`<b>${data.projects.length}</b>`:''}</button>`}).join('')}<div class="sidebarfoot"><button class="nav" aria-label="设置与备份" data-nav="设置"><span>⚙</span><span class="label">设置与备份</span></button><div class="profile"><span class="avatar">我</span><div>个人工作空间<small>本地演示 · V0.2</small></div></div></div></aside><main class="main"><header class="top"><div class="crumb">我的工作空间 <span>/　${page==='工作台'?'数据总览':esc(page)}</span></div><div class="topright"><span class="demo">DEMO</span><span class="date">${today().replaceAll('-',' / ')}</span><button class="exit-screen" data-action="screen">退出大屏 ↙</button><span class="avatar">我</span></div></header><div class="content">${selected?detail():page==='工作台'?dashboard():`<div class="heading"><div><div class="eyebrow">PROJECT WORKSPACE</div><h1>${esc(page)}</h1><div class="muted small"></div></div><div class="actions"><button data-action="export">↓ 导出</button><button class="primary" data-action="new">${workspaceIcon('plus')} 新建项目</button></div></div>${page==='项目台账'?projectlist():other()}`}<div class="bottomnote"><span>云程 · 移动云项目工作台</span><span>示例项目以名称及来源标识</span></div></div></main></div>`;bind();bindDashboard()}
 function bindDashboard(){document.querySelectorAll('[data-period]').forEach(el=>el.onclick=()=>{period=el.dataset.period;render()});document.querySelectorAll('[data-drill]').forEach(el=>el.onclick=()=>showDrill(el.dataset.drill));document.querySelectorAll('[data-phase]').forEach(el=>el.onclick=()=>{let s=el.dataset.phase,ids=periodData().ps.map(p=>p.id);nav('项目台账');projectScope=ids;filter=s;render()});document.querySelectorAll('[data-industry]').forEach(el=>el.onclick=()=>{let s=el.dataset.industry,ids=periodData().ps.map(p=>p.id);nav('项目台账');projectScope=ids;query=s;render()});for(const [selector,key] of [['#range-start','start'],['#range-end','end']])if($(selector))$(selector).onchange=e=>{let value=e.target.value;if(!value||value>today()||(key==='start'?value>customEnd:value<customStart)){toast('请选择有效的日期范围');render();return}if(key==='start')customStart=value;else customEnd=value;render()}}
 
-function bind(){document.querySelectorAll('[data-nav]').forEach(el=>el.onclick=()=>nav(el.dataset.nav));document.querySelectorAll('[data-project]').forEach(el=>{el.onclick=()=>openp(el.dataset.project);el.onkeydown=e=>{if(e.key==='Enter')openp(el.dataset.project)}});document.querySelectorAll('[data-tab]').forEach(el=>el.onclick=()=>{tab=el.dataset.tab;render()});document.querySelectorAll('[data-view]').forEach(el=>el.onclick=()=>{view=el.dataset.view;render()});document.querySelectorAll('[data-action]').forEach(el=>el.onclick=()=>action(el.dataset.action));document.querySelectorAll('[data-task]').forEach(el=>el.onchange=()=>{data.tasks.find(t=>t.id===el.dataset.task).done=el.checked;save();render();toast('待办状态已保存')});if($('#search'))$('#search').oninput=e=>{let pos=e.target.selectionStart;query=e.target.value;render();$('#search').focus();$('#search').setSelectionRange(pos,pos)};if($('#filter'))$('#filter').onchange=e=>{filter=e.target.value;render()};if($('#file'))$('#file').onchange=e=>{let p=getp(selected);p.files=[...(p.files||[]),...Array.from(e.target.files).map(f=>({name:f.name,size:f.size}))];save();render();toast('文件信息已记录，未上传正文')}}
+function bindLedgerSearch(input) {
+  let composing = false;
+  let timer;
+
+  function update() {
+    clearTimeout(timer);
+    if (query === input.value && timer === undefined) return;
+    query = input.value;
+    timer = setTimeout(() => {
+      timer = undefined;
+      if (!input.isConnected || composing) return;
+      const focused = document.activeElement === input;
+      const { selectionStart, selectionEnd, selectionDirection } = input;
+      render();
+      const replacement = $('#search');
+      if (focused && replacement) {
+        replacement.focus({ preventScroll: true });
+        replacement.setSelectionRange(selectionStart, selectionEnd, selectionDirection);
+      }
+    }, 120);
+  }
+
+  input.addEventListener('compositionstart', () => {
+    composing = true;
+    clearTimeout(timer);
+  });
+  input.addEventListener('compositionend', () => {
+    composing = false;
+    update();
+  });
+  input.addEventListener('input', event => {
+    if (!composing && !event.isComposing) update();
+  });
+}
+function bind(){document.querySelectorAll('[data-nav]').forEach(el=>el.onclick=()=>nav(el.dataset.nav));document.querySelectorAll('[data-project]').forEach(el=>{el.onclick=()=>openp(el.dataset.project);el.onkeydown=e=>{if(e.key==='Enter')openp(el.dataset.project)}});document.querySelectorAll('[data-tab]').forEach(el=>el.onclick=()=>{tab=el.dataset.tab;render()});document.querySelectorAll('[data-view]').forEach(el=>el.onclick=()=>{view=el.dataset.view;render()});document.querySelectorAll('[data-action]').forEach(el=>el.onclick=()=>action(el.dataset.action));document.querySelectorAll('[data-task]').forEach(el=>el.onchange=()=>{data.tasks.find(t=>t.id===el.dataset.task).done=el.checked;save();render();toast('待办状态已保存')});const search=$('#search');if(search)bindLedgerSearch(search);if($('#filter'))$('#filter').onchange=e=>{filter=e.target.value;render()};if($('#file'))$('#file').onchange=e=>{let p=getp(selected);p.files=[...(p.files||[]),...Array.from(e.target.files).map(f=>({name:f.name,size:f.size}))];save();render();toast('文件信息已记录，未上传正文')}}
 function field(label,name,type='text',value='',full=false){return `<label class="field ${full?'full':''}">${label}<input name="${name}" type="${type}" ${type==='number'?'step="any" min="0"':''} value="${esc(value)}" ${['name','unit','title'].includes(name)?'required':''}></label>`}function area(label,name){return `<label class="field full">${label}<textarea name="${name}"></textarea></label>`}function select(label,name,opts){return `<label class="field">${label}<select name="${name}">${opts.map(o=>Array.isArray(o)?`<option value="${esc(o[0])}">${esc(o[1])}</option>`:`<option>${esc(o)}</option>`).join('')}</select></label>`}
 function modal(title,fields,submit){$('#modal').innerHTML=`<div class="overlay"><section class="dialog" role="dialog" aria-modal="true" aria-label="${title}"><div class="dialoghead"><h2>${title}</h2><button class="close" aria-label="关闭">${workspaceIcon('close')}</button></div><form><div class="fields">${fields}</div><div class="formfoot"><button type="button" class="cancel">取消</button><button class="primary" type="submit">保存记录</button></div></form></section></div>`;let close=()=>$('#modal').innerHTML='';$('.close').onclick=close;$('.cancel').onclick=close;$('.overlay').onclick=e=>{if(e.target===$('.overlay'))close()};$('.dialog form').onsubmit=e=>{e.preventDefault();let v=Object.fromEntries(new FormData(e.target));try{for(const k of ['name','unit','title'])if(k in v&&!v[k].trim())throw Error('必填项不能只包含空格');submit(v);save();close();render();toast('已保存到当前浏览器')}catch(err){toast('保存失败：'+err.message)}};$('.dialog input, .dialog select, .dialog textarea')?.focus()}
 function download(content,type,name){let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([content],{type}));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)}
