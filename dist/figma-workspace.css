@@ -689,3 +689,10 @@
 .office-import-guidance:empty { display: none; }
 .office-import-feedback .link { min-height: 24px; padding: 0; }
 .office-import-feedback .link[hidden] { display: none; }
+
+.today-suggestions { margin-block: 0 14px; }
+.today-suggestions .panelhead, .today-suggestion { padding: 12px 18px; }
+.today-suggestion { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; border-top: 1px solid var(--workspace-border); }
+.today-suggestion small { display: block; margin-top: 4px; color: #5d7089; }
+.today-suggestion-actions { display: flex; gap: 6px; flex-wrap: wrap; }
+.today-suggestion-actions button { padding-inline: 10px; }

@@ -13,7 +13,7 @@ async function packageWindows() {
     const app = staging;
     const runtimeFiles = [
       'main.cjs', 'preload.cjs', 'files.cjs', 'workspace-backup.cjs',
-      'service.cjs', 'xlsx.cjs', 'desktop.css',
+      'service.cjs', 'local-account.cjs', 'reminders.cjs', 'memory.cjs', 'mem0-local.py', 'xlsx.cjs', 'desktop.css',
     ];
     await Promise.all(runtimeFiles.map(file => fs.copyFile(path.join(desktop, file), path.join(app, file))));
     await fs.writeFile(path.join(app, 'package.json'), JSON.stringify({
@@ -36,6 +36,7 @@ async function packageWindows() {
         electronVersion: devDependencies.electron,
         directories: { output: path.join(__dirname, 'out') },
         npmRebuild: false,
+        asarUnpack: ['mem0-local.py'],
         win: {
           executableName: 'YantaiInk',
           icon: path.join(root, 'dist', 'brand-yantai', 'mark.svg'),

@@ -127,7 +127,15 @@
       [restore, '从备份恢复', '支持完整备份文件夹或旧版 JSON', '恢复', () => runBackup('restore')],
       [excel, '导出全部项目 Excel', '包含已归档项目', '导出', () => window.YunchengExcel.exportExcel(true)],
     ];
+    if (window.yantaiFiles?.reminderSettings && window.YantaiPreferences) {
+      for (const [title, note, label, run] of [
+        ['系统通知', '设置到期待办的提醒时间', '设置', window.YantaiPreferences.reminders],
+        ['本机记忆', '管理 Mem0 跟进偏好', '管理', window.YantaiPreferences.memory],
+        ['退出登录', '锁定当前工作区', '退出', () => window.yantaiFiles.lockWorkspace()],
+      ]) labels.push([document.createElement('button'), title, note, label, run]);
+    }
     for (const [button, title, note, label, run] of labels) {
+      button.type = 'button';
       button.className = 'figma-record-row';
       button.innerHTML = `<span><strong>${title}</strong><small>${note}</small></span><span class="figma-row-meta"><span>${label}</span>${chevron}</span>`;
       button.onclick = run;

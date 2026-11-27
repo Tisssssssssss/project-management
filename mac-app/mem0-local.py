@@ -1,0 +1,76 @@
+"""Local storage of explicit follow-up preferences using the Mem0 OSS API."""
+import hashlib
+import json
+import os
+import sys
+from pathlib import Path
+
+os.environ["MEM0_TELEMETRY"] = "false"
+os.environ["POSTHOG_DISABLED"] = "true"
+os.environ["OPENAI_API_KEY"] = "local-unused"
+os.environ["OPENAI_BASE_URL"] = "http://127.0.0.1:1/v1"
+
+from mem0 import Memory
+from mem0.embeddings.base import EmbeddingBase
+
+DIMENSIONS = 128
+ACCOUNT = "local-owner"
+
+
+class LocalEmbedding(EmbeddingBase):
+    """A deterministic representation for user-defined categories and wording."""
+
+    def embed(self, text, memory_action=None):
+        vector = [0.0] * DIMENSIONS
+        value = str(text)
+        for i in range(len(value)):
+            digest = hashlib.blake2s(value[i:i+2].encode(), digest_size=4).digest()
+            vector[int.from_bytes(digest, "big") % DIMENSIONS] += 1
+        length = sum(x * x for x in vector) ** 0.5 or 1
+        return [x / length for x in vector]
+
+
+def execute(root, request):
+    root.mkdir(parents=True, exist_ok=True)
+    memory = Memory.from_config({
+        "llm": {"provider": "openai", "config": {
+            "api_key": "local-unused", "openai_base_url": "http://127.0.0.1:1/v1"}},
+        "embedder": {"provider": "openai", "config": {
+            "api_key": "local-unused", "openai_base_url": "http://127.0.0.1:1/v1", "embedding_dims": DIMENSIONS}},
+        "vector_store": {"provider": "qdrant", "config": {
+            "collection_name": "yantai_preferences", "path": str(root / "vectors"),
+            "embedding_model_dims": DIMENSIONS, "on_disk": True}},
+        "history_db_path": str(root / "history.sqlite"),
+    })
+    memory.embedding_model = LocalEmbedding()
+    records = memory.get_all(filters={"user_id": ACCOUNT}, top_k=200)["results"]
+    op = request["op"]
+    if op == "list":
+        return [dict(id=row["id"], **row["metadata"]) for row in records if row.get("metadata")]
+    if op == "remove":
+        if any(row["id"] == request["id"] for row in records):
+            memory.delete(request["id"])
+        return {}
+    stage, result = request["stage"], request["result"]
+    matches = [row for row in records if (row.get("metadata") or {}).get("stage") == stage
+               and (row.get("metadata") or {}).get("result") == result]
+    if op == "read":
+        latest = max(matches, key=lambda row: row.get("created_at") or row.get("createdAt") or "", default=None)
+        return {"action": latest["metadata"]["action"]} if latest else {}
+    action = request["action"]
+    if any(row["metadata"]["action"] == action for row in matches):
+        return {}
+    if len(records) >= 180 and not matches:
+        raise ValueError("跟进偏好已达到上限，请先删除旧偏好")
+    memory.add([{"role": "user", "content": f"{stage} / {result} / {action}"}], user_id=ACCOUNT,
+               metadata={"stage": stage, "result": result, "action": action}, infer=False)
+    for row in matches:
+        memory.delete(row["id"])
+    return {}
+
+
+if __name__ == "__main__":
+    try:
+        print(json.dumps({"ok": True, "value": execute(Path(sys.argv[1]), json.load(sys.stdin))}, ensure_ascii=False))
+    except Exception as error:
+        print(json.dumps({"ok": False, "error": str(error)}, ensure_ascii=False))

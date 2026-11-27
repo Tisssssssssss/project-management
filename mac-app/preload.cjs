@@ -1,5 +1,15 @@
 const {contextBridge,ipcRenderer}=require('electron');
 contextBridge.exposeInMainWorld('yantaiFiles',Object.freeze({
+ memoryState:()=>ipcRenderer.invoke('memory:state'),
+ memoryEnable:value=>ipcRenderer.invoke('memory:enable',value),
+ memoryList:()=>ipcRenderer.invoke('memory:list'),
+ memoryRead:value=>ipcRenderer.invoke('memory:read',value),
+ memoryWrite:value=>ipcRenderer.invoke('memory:write',value),
+ memoryDelete:id=>ipcRenderer.invoke('memory:delete',id),
+ reminderSettings:()=>ipcRenderer.invoke('reminders:get'),
+ saveReminderSettings:value=>ipcRenderer.invoke('reminders:set',value),
+ workspaceReady:()=>ipcRenderer.invoke('workspace:ready'),
+ lockWorkspace:()=>ipcRenderer.invoke('workspace:lock'),
  saveTemplate:format=>ipcRenderer.invoke('files:save-template',String(format)),
  saveProjectExcel:rows=>ipcRenderer.invoke('files:save-project-excel',rows),
  backupAction:operation=>ipcRenderer.invoke('workspace:backup-action',String(operation)),

@@ -1,31 +1,105 @@
-const {app,BrowserWindow,Menu,dialog,shell,screen,ipcMain}=require('electron');
+const {app,BrowserWindow,Menu,dialog,shell,screen,ipcMain,Notification,Tray,powerMonitor}=require('electron');
 const fs=require('node:fs'),path=require('node:path');
 const { createHash, randomUUID } = require('node:crypto');
 const {startService, validate}=require('./service.cjs');
 const {xlsx}=require('./xlsx.cjs');
+const {reminderSettings}=require('./reminders.cjs');
+const {localMemory}=require('./memory.cjs');
 const {createFiles}=require('./files.cjs');
 const { createBackup, inspectBackup, restoreBackup } = require('./workspace-backup.cjs');
 app.setName('砚台泼墨');app.setPath('userData',path.join(app.getPath('appData'),'YantaiInk'));
 const isMac = process.platform === 'darwin';
-let service,win,closing=false,css,fileLinks;
+let service,win,closing=false,quitting=false,css,fileLinks,reminders,memory,tray,reminderTimer,notice;
+let notificationTarget;
 const folder=app.getPath('userData'),prefsFile=path.join(folder,'window.json');
-if(!app.requestSingleInstanceLock())app.quit();else{app.on('second-instance',()=>{win?.restore();win?.focus()});app.whenReady().then(start).catch(fail)}
+if(!app.requestSingleInstanceLock())app.quit();else{app.on('second-instance',()=>showWindow());app.whenReady().then(start).catch(fail)}
 async function start(){
  fileLinks=createFiles(folder);
+ reminders=reminderSettings(folder);
+ memory=localMemory(folder);
+ if (!isMac) app.setAppUserModelId('local.yantai.ink');
  installFileHandlers();
  css=fs.readFileSync(path.join(__dirname,'desktop.css'),'utf8');
  if (!isMac) css += '\n:root{--desktop-title-height:0px}body:before{display:none}';
- service=await startService({directory:path.join(folder,'data'),assets:path.join(__dirname,'runtime/dist')});
+ service=await startService({directory:path.join(folder,'data'),assets:path.join(__dirname,'runtime/dist'),accountDirectory:folder});
  const backups=path.join(folder,'backups');fs.mkdirSync(backups,{recursive:true,mode:0o700});await service.backup(path.join(backups,'startup-'+new Date().toISOString().replace(/[:.]/g,'-')+'.sqlite3'));const files=fs.readdirSync(backups).filter(f=>f.startsWith('startup-')).sort();for(const f of files.slice(0,-14))fs.unlinkSync(path.join(backups,f));
  Menu.setApplicationMenu(Menu.buildFromTemplate([
- {label:app.name,submenu:[{role:'about'},{type:'separator'},{label:'打开数据与备份目录',click:()=>shell.openPath(folder)},...(isMac?[{type:'separator'},{role:'hide'},{role:'hideOthers'},{role:'unhide'}]:[]),{type:'separator'},{role:'quit'}]},
+ {label:app.name,submenu:[{role:'about'},{type:'separator'},{label:'打开数据与备份目录',click:()=>{if(service.isUnlocked())shell.openPath(folder)}},{label:'退出登录',click:lockWorkspace},...(isMac?[{type:'separator'},{role:'hide'},{role:'hideOthers'},{role:'unhide'}]:[]),{type:'separator'},{role:'quit'}]},
  {label:'文件',submenu:[{label:'新建项目',accelerator:'CmdOrCtrl+N',click:()=>click('[data-action="new"]')},{label:'保存当前表单',accelerator:'CmdOrCtrl+S',click:()=>js("document.querySelector('.dialog form')?.requestSubmit()")},{label:'备份数据库…',click:backup},{label:'完整工作区备份…',click:backupWorkspace},{label:'从完整工作区备份恢复…',click:restoreWorkspace},{label:'检查旧保存版本…',click:reviewSnapshotRetention},{role:'close'}]},
  {label:'编辑',submenu:[{role:'undo'},{role:'redo'},{type:'separator'},{role:'cut'},{role:'copy'},{role:'paste'},{role:'selectAll'},{label:'搜索项目',accelerator:'CmdOrCtrl+F',click:()=>js("document.querySelector('[aria-label=\"项目台账\"]')?.click();document.querySelector('#search')?.focus()")}]},
  {label:'显示',submenu:[{role:'reload'},{label:'标准比例',accelerator:'CmdOrCtrl+0',click:()=>win?.webContents.setZoomFactor(1)},{label:'放大',accelerator:'CmdOrCtrl+Plus',click:()=>zoom(.05)},{label:'缩小',accelerator:'CmdOrCtrl+-',click:()=>zoom(-.05)},{role:'togglefullscreen'}]},
  {label:'窗口',submenu:[{role:'minimize'},...(isMac?[{role:'zoom'},{role:'front'}]:[])]}
- ]));createWindow();
+ ]));
+ createWindow();
+ tray = new Tray(path.join(__dirname, 'runtime/dist/brand-yantai/tray.png'));
+ tray.setToolTip('砚台泼墨');
+ tray.setContextMenu(Menu.buildFromTemplate([
+  { label: '打开砚台泼墨', click: showWindow },
+  { label: '退出砚台泼墨', click: () => app.quit() },
+ ]));
+ tray.on('click', showWindow);
+ reminderTimer = setInterval(checkReminders, 15000);
+ powerMonitor.on('resume', checkReminders);
+ checkReminders();
 }
-function js(code){return win?.webContents.executeJavaScript(code).catch(()=>{})}function click(selector){return js(`document.querySelector(${JSON.stringify(selector)})?.click()`)}function zoom(delta){win?.webContents.setZoomFactor(Math.max(.85,Math.min(1.2,win.webContents.getZoomFactor()+delta)))}
+function showWindow() {
+ if (!win && service) createWindow();
+ if (!win) return;
+ if (win.isMinimized()) win.restore();
+ win.show();
+ win.focus();
+}
+
+async function lockWorkspace() {
+ if (!win || !service?.isUnlocked()) return;
+ if (await win.webContents.executeJavaScript("Boolean(document.querySelector('.dialog form'))")) {
+  dialog.showErrorBox('请先关闭编辑窗口', '保存或关闭正在编辑的表单后，再退出登录。');
+  return;
+ }
+ service.lock();
+ await win.loadURL(service.launch);
+}
+
+function checkReminders() {
+ if (quitting || notice || !service || !Notification.isSupported()) return;
+ const workspace = service.read().data;
+ const due = reminders.due(workspace);
+ if (!due.length) return;
+ const target = due.length === 1 ? due[0] : null;
+ try {
+  const notification = new Notification({
+   title: '砚台泼墨 · 今日工作',
+   body: target ? '有一项待办需要跟进，打开 App 查看。' : `有 ${due.length} 项待办已到期，打开 App 查看。`,
+  });
+  notice = notification;
+  notification.on('click', () => {
+   notificationTarget = target?.id || '';
+   showWindow();
+   if (service.isUnlocked()) navigateReminder();
+  });
+  notification.once('show', () => {
+   try { reminders.sent(due, workspace); }
+   catch (error) { console.error('无法保存提醒记录', error.message); }
+  });
+  notification.once('failed', () => { notice = null; });
+  notification.once('close', () => { notice = null; });
+  notification.show();
+  setTimeout(() => { if (notice === notification) notice = null; }, 60000).unref();
+ } catch (error) {
+  notice = null;
+  console.error('系统通知失败', error.message);
+ }
+}
+
+function navigateReminder() {
+ if (!win || notificationTarget === undefined) return;
+ const target = notificationTarget;
+ win.webContents.executeJavaScript(`window.YantaiToday?.open(${JSON.stringify(target)}) === true`)
+  .then(opened => { if (opened && notificationTarget === target) notificationTarget = undefined; })
+  .catch(() => {});
+}
+
+function js(code){if(!service?.isUnlocked())return;return win?.webContents.executeJavaScript(code).catch(()=>{})}function click(selector){return js(`document.querySelector(${JSON.stringify(selector)})?.click()`)}function zoom(delta){win?.webContents.setZoomFactor(Math.max(.85,Math.min(1.2,win.webContents.getZoomFactor()+delta)))}
 function createWindow(){const area=screen.getPrimaryDisplay().workArea;let pref={};try{pref=JSON.parse(fs.readFileSync(prefsFile,'utf8'))}catch{}const width=Math.min(pref.width||1380,area.width-48),height=Math.min(pref.height||860,area.height-40);
  win=new BrowserWindow({width,height,minWidth:1024,minHeight:620,title:'砚台泼墨',...(isMac?{titleBarStyle:'hiddenInset',trafficLightPosition:{x:16,y:12}}:{}),backgroundColor:'#eef3f8',show:false,webPreferences:{nodeIntegration:false,contextIsolation:true,sandbox:true,partition:'persist:yantai-formal',preload:path.join(__dirname,'preload.cjs')}});
  win.webContents.setWindowOpenHandler(()=>({action:'deny'}));win.webContents.on('will-navigate',(e,url)=>{if(new URL(url).origin!==service.origin)e.preventDefault()});win.webContents.session.setPermissionRequestHandler((_wc,_p,cb)=>cb(false));
@@ -39,10 +113,11 @@ function createWindow(){const area=screen.getPrimaryDisplay().workArea;let pref=
  };
  downloads.on('will-download', handleDownload);
  win.once('closed', () => downloads.off('will-download', handleDownload));
- win.webContents.on('did-finish-load',()=>{win.webContents.insertCSS(css);win.webContents.setZoomFactor(pref.zoom||1)});win.once('ready-to-show',()=>{win.show();win.focus()});win.on('close',()=>{const b=win.getNormalBounds();fs.writeFileSync(prefsFile,JSON.stringify({width:b.width,height:b.height,zoom:win.webContents.getZoomFactor()}),{mode:0o600})});win.on('closed',()=>{win=null});win.loadURL(service.launch);
+ win.webContents.on('did-finish-load',()=>{win.webContents.insertCSS(css);win.webContents.setZoomFactor(pref.zoom||1)});win.once('ready-to-show',()=>{win.show();win.focus()});win.on('close',event=>{if(!quitting){event.preventDefault();win.hide();return}const b=win.getNormalBounds();fs.writeFileSync(prefsFile,JSON.stringify({width:b.width,height:b.height,zoom:win.webContents.getZoomFactor()}),{mode:0o600})});win.on('closed',()=>{win=null});win.loadURL(service.launch);
 }
-async function backup(){const r=await dialog.showSaveDialog(win,{defaultPath:'砚台泼墨备份-'+new Date().toISOString().slice(0,10)+'.sqlite3'});if(r.canceled)return;try{await service.backup(r.filePath);dialog.showMessageBox(win,{message:'数据库备份完成'})}catch(e){dialog.showErrorBox('备份失败',e.message)}}
+async function backup(){if(!service.isUnlocked())return;const r=await dialog.showSaveDialog(win,{defaultPath:'砚台泼墨备份-'+new Date().toISOString().slice(0,10)+'.sqlite3'});if(r.canceled)return;try{await service.backup(r.filePath);dialog.showMessageBox(win,{message:'数据库备份完成'})}catch(e){dialog.showErrorBox('备份失败',e.message)}}
 async function backupWorkspace() {
+ if (!service.isUnlocked()) return;
  try {
   const options = await dialog.showMessageBox(win, {
    type: 'question', message: '创建完整工作区备份', detail: '附件原件只有勾选后才会复制到备份目录。',
@@ -62,6 +137,7 @@ async function backupWorkspace() {
 }
 
 async function restoreWorkspace({ chooseFormat = false } = {}) {
+ if (!service.isUnlocked()) return;
  try {
   if (await win.webContents.executeJavaScript("Boolean(document.querySelector('.dialog form'))")) {
    throw Error('请先保存或关闭当前编辑窗口');
@@ -117,7 +193,7 @@ async function restoreWorkspace({ chooseFormat = false } = {}) {
 
 let reviewingSnapshots = false;
 async function reviewSnapshotRetention() {
- if (reviewingSnapshots) return;
+ if (reviewingSnapshots || !service.isUnlocked()) return;
  reviewingSnapshots = true;
  try {
   const plan = service.snapshotRetention();
@@ -153,11 +229,26 @@ async function reviewSnapshotRetention() {
 }
 
 function fail(e){dialog.showErrorBox('启动失败',e.message+'\n原网页程序及备份保持不变。');app.quit()}
-app.on('activate',()=>{if(!win&&service)createWindow()});app.on('window-all-closed',()=>app.quit());app.on('before-quit',e=>{if(service&&!closing){e.preventDefault();closing=true;service.close().finally(()=>app.quit())}});
+app.on('activate',()=>{if(service)showWindow()});
+app.on('before-quit',e=>{
+ quitting=true;
+ clearInterval(reminderTimer);
+ if(service&&!closing){e.preventDefault();closing=true;service.close().finally(()=>app.quit())}
+});
 
 function installFileHandlers(){
- const secure=(event)=>{if(!win||event.sender!==win.webContents||event.senderFrame!==win.webContents.mainFrame||new URL(event.senderFrame.url).origin!==service.origin)throw Error('文件操作来源无效');};
+ const secure=(event)=>{if(!service?.isUnlocked()||!win||event.sender!==win.webContents||event.senderFrame!==win.webContents.mainFrame||new URL(event.senderFrame.url).origin!==service.origin)throw Error('文件操作来源无效');};
  const result=fn=>async(event,arg)=>{try{secure(event);return {ok:true,value:await fn(arg)}}catch(e){return {ok:false,error:e.message}}};
+ ipcMain.handle('memory:state', result(() => memory.state()));
+ ipcMain.handle('memory:enable', result(value => memory.enable(value)));
+ ipcMain.handle('memory:list', result(() => memory.list()));
+ ipcMain.handle('memory:read', result(value => memory.read(value)));
+ ipcMain.handle('memory:write', result(value => memory.write(value)));
+ ipcMain.handle('memory:delete', result(id => memory.remove(id)));
+ ipcMain.handle('reminders:get', result(() => ({ ...reminders.value, supported: Notification.isSupported() })));
+ ipcMain.handle('reminders:set', result(settings => reminders.update(settings)));
+ ipcMain.handle('workspace:ready', result(() => navigateReminder()));
+ ipcMain.handle('workspace:lock', result(() => { setImmediate(() => lockWorkspace().catch(fail)); }));
  const limit = 10 * 1024 * 1024;
  async function saveDocument(bytes, name, extension, label) {
   const destination = await dialog.showSaveDialog(win, {
