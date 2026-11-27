@@ -5,7 +5,7 @@ const { build, Platform, Arch } = require('electron-builder');
 
 const root = path.resolve(__dirname, '..');
 const desktop = path.join(root, 'mac-app');
-const { version, devDependencies } = require('../mac-app/package.json');
+const { version, devDependencies, dependencies } = require('../mac-app/package.json');
 
 async function packageWindows() {
   const staging = await fs.mkdtemp(path.join(os.tmpdir(), 'yantai-windows-'));
@@ -13,7 +13,7 @@ async function packageWindows() {
     const app = staging;
     const runtimeFiles = [
       'main.cjs', 'preload.cjs', 'files.cjs', 'workspace-backup.cjs',
-      'service.cjs', 'local-account.cjs', 'reminders.cjs', 'memory.cjs', 'mem0-local.py', 'xlsx.cjs', 'desktop.css',
+      'service.cjs', 'local-account.cjs', 'account-mail.cjs', 'reminders.cjs', 'memory.cjs', 'mem0-local.py', 'xlsx.cjs', 'desktop.css',
     ];
     await Promise.all(runtimeFiles.map(file => fs.copyFile(path.join(desktop, file), path.join(app, file))));
     await fs.writeFile(path.join(app, 'package.json'), JSON.stringify({
@@ -22,7 +22,9 @@ async function packageWindows() {
       description: '砚台泼墨项目工作台',
       main: 'main.cjs',
       private: true,
+      dependencies,
     }));
+    await fs.cp(path.join(desktop, 'node_modules', 'nodemailer'), path.join(app, 'node_modules', 'nodemailer'), { recursive: true });
     await fs.cp(path.join(root, 'dist'), path.join(app, 'runtime', 'dist'), {
       recursive: true,
       filter: source => !/(preview|qingyuan-)|^v7\.js$|^\./.test(path.basename(source)),

@@ -1,4 +1,4 @@
-# 砚台泼墨 · Mac 本机正式版 1.3.1
+# 砚台泼墨 · Mac 本机正式版 1.3.2
 
 运行产物：`out/砚台泼墨.app`。本机安装目录：`~/Applications/砚台泼墨.app`。
 
@@ -77,3 +77,21 @@ py -3.12 -m venv $mem0Runtime
 ```
 
 安装后重新打开「本机记忆」。未安装环境时，App 仍提供规则建议与系统提醒。
+
+## 邮箱验证和密码重设
+
+在工作区目录添加 `smtp.json`，Mac 默认是 `~/Library/Application Support/YantaiInk/`，Windows 默认是 `%APPDATA%\YantaiInk\`。可以从 App 菜单打开数据与备份目录。完成后彻底退出并重新打开 App。邮件服务商提供的设置示例：
+
+```json
+{
+  "host": "smtp.example.com",
+  "port": 465,
+  "username": "sender@example.com",
+  "password": "邮件服务商提供的应用密码",
+  "from": "sender@example.com"
+}
+```
+
+支持 465（TLS）和 587（STARTTLS）。使用服务商授权的发件地址。将配置保存在本机，Mac 可用 `chmod 600 smtp.json` 限制访问。构建前在仓库执行 `npm --prefix mac-app ci --omit=dev` 安装发信依赖。
+
+旧账号登录后可以在「设置与备份 → 验证邮箱」补绑。在「忘记密码」中使用已经验证的邮箱重设密码。SMTP 尚未配置时可继续使用本机账号。验证码按请求用途绑定，10 分钟内有效，错误尝试次数和重发频率有限制。

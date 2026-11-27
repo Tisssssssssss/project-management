@@ -11,3 +11,12 @@ button{background:#255bc1;color:white;border:0;cursor:pointer}
 button:disabled{opacity:.6;cursor:default}
 :focus-visible{outline:2px solid #4d7ed9;outline-offset:2px}
 .feedback{color:#9d3e36}.feedback:empty{display:none}
+[hidden]{display:none!important}
+.verification-code{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}
+.verification-code .secondary{background:#f5f8fc;border:1px solid #d2ddeb;color:#314e78;white-space:nowrap}
+.login-actions{display:flex;justify-content:flex-end}
+.login-actions:has(button:not([hidden])){margin-top:-5px}
+.login-actions:not(:has(button:not([hidden]))){display:none}
+.login-actions .link{width:auto;min-height:30px;padding:3px 0;color:#255bc1;background:transparent}
+.notice{font-size:12px}.notice:empty{display:none}
+body:has(.login-card){height:auto!important;overflow:auto!important;box-sizing:border-box;padding-bottom:16px}

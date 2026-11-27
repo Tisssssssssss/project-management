@@ -2,9 +2,10 @@ const http=require('node:http'),fs=require('node:fs'),path=require('node:path'),
 const {DatabaseSync,backup}=require('node:sqlite');
 const {xlsx}=require('./xlsx.cjs');
 const {localAccount}=require('./local-account.cjs');
+const {accountMail}=require('./account-mail.cjs');
 function validate(d){if(!d||d.schemaVersion!==3||!Array.isArray(d.projects)||!Array.isArray(d.tasks)||!Array.isArray(d.ledger))throw Error('工作空间格式无效');const ids=new Set;for(const p of d.projects){if(!p.id||!p.name?.trim()||!p.unit?.trim()||ids.has(p.id)||!Array.isArray(p.events))throw Error('项目数据无效');ids.add(p.id)}for(const r of d.ledger)if(!ids.has(r.pid)||!Number.isSafeInteger(r.cents)||r.cents<0)throw Error('金额记录无效');for(const t of d.tasks)if(t.pid&&!ids.has(t.pid))throw Error('待办关联无效');}
-async function startService({directory,assets,accountDirectory}){
- const account = accountDirectory ? await localAccount(accountDirectory) : null;
+async function startService({directory,assets,accountDirectory,sendAccountCode}){
+ const account = accountDirectory ? await localAccount(accountDirectory, sendAccountCode ?? await accountMail(accountDirectory)) : null;
  fs.mkdirSync(directory,{recursive:true,mode:0o700});const dbPath=path.join(directory,'workspace.sqlite3'),db=new DatabaseSync(dbPath);db.exec('PRAGMA journal_mode=WAL; PRAGMA busy_timeout=5000; CREATE TABLE IF NOT EXISTS snapshots (revision INTEGER PRIMARY KEY, created TEXT DEFAULT CURRENT_TIMESTAMP, payload TEXT NOT NULL)');
  const read=()=>{const row=db.prepare('SELECT revision,payload FROM snapshots ORDER BY revision DESC LIMIT 1').get();return {revision:row?.revision||0,data:row?JSON.parse(row.payload):{schemaVersion:3,modelVersion:3,projects:[],ledger:[],tasks:[],finance:[],audit:[]}}};
  function replace(data, revision) {
@@ -77,8 +78,8 @@ async function startService({directory,assets,accountDirectory}){
    if (account) {
     const cookie = req.headers.cookie.split(';').map(value => value.trim()).find(value => value.startsWith('yantai_account='));
     const authenticated = account.matches(cookie?.slice('yantai_account='.length));
-    if (req.method === 'GET' && u.pathname === '/api/account') return json(200, { configured: account.configured, authenticated });
-    if (req.method === 'POST' && ['/api/account/login','/api/account/logout'].includes(u.pathname)) {
+    if (req.method === 'GET' && u.pathname === '/api/account') return json(200, { configured: account.configured, authenticated, mailReady: account.mailReady, emailBound: authenticated && account.emailBound });
+    if (req.method === 'POST' && ['/api/account/login','/api/account/logout','/api/account/code','/api/account/bind','/api/account/reset'].includes(u.pathname)) {
      if (req.headers.origin !== origin) return json(403, { error: '来源不匹配' });
      if (u.pathname.endsWith('/logout')) {
       account.lock();
@@ -92,7 +93,21 @@ async function startService({directory,assets,accountDirectory}){
       if (size > 4096) return json(413, { error: '登录请求太长' });
       chunks.push(chunk);
      }
-     const session = await account.login(JSON.parse(Buffer.concat(chunks).toString('utf8')));
+     const input = JSON.parse(Buffer.concat(chunks).toString('utf8'));
+     if (u.pathname.endsWith('/code')) {
+      await account.requestCode(input, authenticated);
+      return json(200, { ok: true });
+     }
+     if (u.pathname.endsWith('/bind')) {
+      await account.bind(input, authenticated);
+      return json(200, { ok: true });
+     }
+     if (u.pathname.endsWith('/reset')) {
+      await account.reset(input);
+      res.setHeader('Set-Cookie', 'yantai_account=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0');
+      return json(200, { ok: true });
+     }
+     const session = await account.login(input);
      res.setHeader('Set-Cookie', 'yantai_account=' + session + '; HttpOnly; SameSite=Strict; Path=/');
      return json(200, { ok: true });
     }
