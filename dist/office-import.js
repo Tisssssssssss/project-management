@@ -122,7 +122,7 @@
           <button type="button" data-office-template="xlsx">下载 Excel 模板</button>
           <button type="button" data-office-template="docx">下载 Word 模板</button>
         </div>
-        <p class="muted small">Excel 支持一行一个项目，Word 模板用于录入单个项目。</p>
+        <p class="muted small">Excel 和 Word 均按项目台账排列，每行填写一个项目。金额、进展、待办和归档列供核对，可留空。</p>
         <p class="muted small" data-template-status role="status" hidden></p>
         <h3>上传填写好的文件</h3>
         <div class="office-template-actions">
@@ -218,6 +218,7 @@
         </div>
         <details class="office-match"><summary>字段匹配 <span data-match-count></span></summary><div class="office-mapping"></div></details>
         <h3>项目预览</h3>
+        <p class="office-hint" data-office-reference hidden>金额、进展、待办和归档状态是参考列。本次写入项目基本信息。</p>
         <p class="office-hint">已有项目默认跳过，登记日期沿用原记录。新项目未填写阶段或日期时，分别使用「需求调研」和今天。</p>
         <div class="office-rows"></div>
       </div>`, () => {}, { drawer: true, readonly: true, canClose: () => !importing });
@@ -261,6 +262,8 @@
     function setHeader() {
       header = Number(ui('[data-header]').value);
       columns = source.rows[header].values;
+      const referenceFields = ['金额', '金额类型', '计费周期', '最近跟进日期', '最新进展', '下一步行动', '截止日期', '归档状态'];
+      ui('[data-office-reference]').hidden = !columns.some(column => referenceFields.includes(alias(column)));
       mapping = Object.fromEntries(keys.map(key => [key, columns.findIndex(value => fields[key].some(label => alias(label) === alias(value)))]));
       ui('.office-mapping').innerHTML = keys.map(key => `<label>${fields[key][0]}${key === 'name' || key === 'unit' ? ' *' : ''}<select data-map="${key}">${option(-1, '不导入')}${Array.from(columns, (value, i) => option(i, clean(value) || '第 ' + (i + 1) + ' 列')).join('')}</select></label>`).join('');
       ui('.office-mapping').querySelectorAll('select').forEach(select => { select.value = mapping[select.dataset.map]; });
