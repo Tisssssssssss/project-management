@@ -67,7 +67,7 @@ function show(next) {
   passwordField.after(confirmation.closest('.password-field'));
   for (const toggle of passwordToggles) {
     setPasswordVisibility(toggle, false);
-    toggle.hidden = !['login', 'register'].includes(mode);
+    toggle.hidden = false;
   }
   password.autocomplete = mode === 'login' ? 'current-password' : 'new-password';
   password.minLength = mode === 'login' ? 0 : 8;
