@@ -151,16 +151,7 @@
         [actionButton('系统通知'), '系统通知', '设置到期待办的提醒时间', window.YantaiPreferences.reminders],
         [actionButton('本机记忆'), '本机记忆', '管理 Mem0 跟进偏好', window.YantaiPreferences.memory],
         [actionButton('邮箱发信服务'), '邮箱发信服务', '配置 SMTP，用于发送验证码', window.YantaiPreferences.mail],
-        [actionButton('验证邮箱'), '验证邮箱', '绑定用于重设密码的邮箱', async () => {
-          try {
-            const response = await fetch('/api/account');
-            if (!response.ok) throw new Error('请先登录');
-            const account = await response.json();
-            if (account.emailBound) return toast('当前账号已绑定验证邮箱');
-            if (!account.mailReady) return window.YantaiPreferences.mail();
-            location.assign('/desktop-login.html?mode=email');
-          } catch (error) { toast(error.message); }
-        }],
+        [actionButton('验证邮箱'), '验证邮箱', '绑定用于重设密码的邮箱', window.YantaiPreferences.verifyEmail],
         [actionButton('退出登录'), '退出登录', '锁定当前工作区', () => window.yantaiFiles.lockWorkspace()],
       ]);
     }
@@ -171,6 +162,8 @@
       groups.before(connection);
     }
     const headerAction = actionButton('导出备份', () => backup.click(), true);
+    headerAction.classList.add('settings-export');
+    headerAction.insertAdjacentHTML('afterbegin', workspaceIcon('download'));
     content.querySelector('.heading')?.append(headerAction);
     const history = panel.querySelector('.stage-trail');
     if (history) {

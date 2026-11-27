@@ -695,7 +695,14 @@
 .today-suggestion-actions button { padding-inline: 10px; }
 
 
-.unified-layout .settings-v3.figma-settings-panel { max-width: none; min-height: 0; padding: 0; overflow: hidden; }
+.unified-layout .settings-v3.figma-settings-panel {
+  max-width: none;
+  min-height: 0;
+  padding: 0;
+  overflow: hidden;
+  background: #f8fbffb3;
+  border-color: var(--workspace-border);
+}
 .figma-settings-panel .figma-settings-status {
   display: flex;
   align-items: center;
@@ -707,22 +714,56 @@
   border: 0;
   border-bottom: 1px solid var(--workspace-border);
   border-radius: 0;
-  background: var(--workspace-surface, #f8fbff);
+  background: #eef5fc;
 }
-.figma-settings-groups section + section { border-top: 1px solid var(--workspace-border); }
+.figma-settings-groups {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
+  align-items: start;
+  gap: 16px;
+  padding: 18px 22px;
+}
+.figma-settings-groups section {
+  min-width: 0;
+  overflow: hidden;
+  border: 1px solid var(--workspace-border);
+  border-radius: 12px;
+  background: #fff;
+}
 .figma-settings-groups h2 {
   margin: 0;
-  padding: 10px 22px 4px;
+  padding: 11px 16px;
+  border-bottom: 1px solid var(--workspace-border);
+  background: #eef5fc;
   color: #51647d;
   font-size: 13px;
 }
 .figma-settings-panel .figma-record-row {
-  min-height: 52px;
-  padding: 8px 22px;
+  min-height: 54px;
+  padding: 8px 16px;
   border-top-color: var(--workspace-border);
 }
 .figma-settings-panel .figma-record-row:first-child { border-top: 0; }
+.figma-settings-panel .figma-record-row:is(:hover, :focus-visible) { background: #f1f7fd; }
+.figma-settings-panel .figma-record-row:focus-visible { outline-offset: -3px; }
 .figma-settings-panel .figma-record-row strong { font-size: 14px; }
 .figma-settings-panel .figma-record-row small { margin-top: 2px; font-size: 12px; }
 .figma-settings-arrow { display: grid; place-items: center; flex: 0 0 18px; color: #5d7089; }
 .figma-settings-panel .figma-audit { padding: 10px 22px; border-color: var(--workspace-border); }
+.settings-export { display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
+.dialog.record-drawer-settings .formerror { margin-inline: 24px; }
+.dialog.record-drawer-settings .formerror:empty { display: none; }
+.dialog.record-drawer-settings .field p { margin-block: 0 8px; color: #51647d; }
+.dialog.record-drawer-settings .settings-check { display: flex; align-items: center; gap: 8px; }
+.dialog.record-drawer-settings .settings-check input {
+  width: 16px;
+  min-height: 16px !important;
+  height: 16px !important;
+  margin: 0;
+  accent-color: var(--workspace-accent);
+}
+.settings-verification { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.settings-verification input { flex: 1 1 6rem; }
+.settings-verification button { min-height: 36px; }
+.record-drawer-settings .today-suggestion { margin-top: 8px; }
+.record-drawer-settings .today-suggestion span { overflow-wrap: anywhere; min-width: 0; }

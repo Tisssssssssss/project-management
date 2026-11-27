@@ -1,6 +1,7 @@
 const workspaceIconPaths = {
   calendar: 'M3 4h10v10H3zM3 7h10M6 2v4M10 2v4',
   plus: 'M8 3v10M3 8h10',
+  download: 'M8 2.5v8m-3.5-3.5L8 10.5 11.5 7M3 13.5h10',
   close: 'm4 4 8 8m0-8-8 8',
   right: 'm6 4 4 4-4 4',
   left: 'm10 4-4 4 4 4',
