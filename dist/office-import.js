@@ -3,6 +3,7 @@
     name: ['项目名称', '项目', '项目标题'],
     unit: ['客户单位', '客户名称', '建设单位', '客户', '单位名称'],
     stage: ['当前阶段', '项目阶段', '进展阶段'],
+    bu: ['行业', '所属行业'],
     owner: ['负责人', '项目负责人'],
     date: ['登记日期', '登记时间', '立项日期'],
     type: ['业务类型', '项目类型'],
@@ -101,6 +102,7 @@
 
   function validateRow(row, existing) {
     if (!row.name || !row.unit) return '缺少项目名称或客户单位';
+    if (row.bu === '其他' || row.bu.length > 40) return '请填写具体行业名称，最多 40 字';
     if (row.stage && !importStages.includes(row.stage)) return '请选择有效的项目阶段';
     if (row.date && !existing) {
       const date = new Date(row.date + 'T00:00:00Z');
@@ -110,63 +112,87 @@
   }
 
   function open() {
-    let choosing = false;
+    let busy = false;
+    let file;
     modal('导入 Excel / Word', `
       <div class="field full office-template-panel">
         <h3>下载导入模板</h3>
-        <p>项目名称和客户单位必填。日期请填写 YYYY-MM-DD。</p>
+        <p>项目名称和客户单位必填。日期格式为 YYYY-MM-DD，其他行业请填写具体名称。</p>
         <div class="office-template-actions">
           <button type="button" data-office-template="xlsx">下载 Excel 模板</button>
           <button type="button" data-office-template="docx">下载 Word 模板</button>
         </div>
-        <p class="muted small">Excel 支持一行一个项目，Word 模板用于录入单个项目。已有文件可直接选择。</p>
-      </div>`, () => {}, { readonly: true, canClose: () => !choosing });
+        <p class="muted small">Excel 支持一行一个项目，Word 模板用于录入单个项目。</p>
+        <p class="muted small" data-template-status role="status" hidden></p>
+        <h3>上传填写好的文件</h3>
+        <div class="office-template-actions">
+          <button type="button" data-office-choose>选择文件</button>
+          <span data-office-filename>尚未选择 .xlsx 或 .docx 文件</span>
+        </div>
+      </div>`, () => {}, { readonly: true, canClose: () => !busy });
     const dialog = document.querySelector('.dialog');
     dialog.classList.add('office-template-dialog');
     dialog.querySelector('.eyebrow').remove();
     dialog.querySelector('.draft-status').remove();
     dialog.querySelector('.cancel').textContent = '取消';
-    for (const button of dialog.querySelectorAll('[data-office-template]')) {
-      button.onclick = () => {
-        const format = button.dataset.officeTemplate;
-        const link = document.createElement('a');
-        link.href = '/office-templates/project-import.' + format;
-        link.download = '砚台泼墨-' + (format === 'xlsx' ? 'Excel' : 'Word') + '导入模板.' + format;
-        link.click();
-      };
-    }
-    const choose = document.createElement('button');
-    choose.className = 'primary';
-    choose.type = 'button';
-    choose.textContent = '选择文件';
-    choose.dataset.officeChoose = '';
-    dialog.querySelector('.formfoot').append(choose);
-    choose.onclick = async () => {
-      choosing = true;
-      choose.disabled = true;
-      const errorMessage = dialog.querySelector('.formerror');
-      errorMessage.textContent = '';
+    const showError = dialog.querySelector('.formerror');
+    const status = dialog.querySelector('[data-template-status]');
+    const choose = dialog.querySelector('[data-office-choose]');
+    const upload = document.createElement('button');
+    upload.className = 'primary';
+    upload.type = 'button';
+    upload.textContent = '上传并识别';
+    upload.dataset.officeUpload = '';
+    upload.disabled = true;
+    dialog.querySelector('.formfoot').append(upload);
+
+    async function run(operation, trigger) {
+      if (busy) return;
+      busy = true;
+      trigger.disabled = true;
+      showError.textContent = '';
       try {
-        const picked = await yantaiFiles.pickImport();
-        if (!picked.ok) throw Error(picked.error);
-        if (!picked.value) return;
-        const file = picked.value;
-        const sources = parseOffice(file);
-        if (!sources.length) throw Error('未找到可导入的项目，请填写模板或检查表格内容。');
-        choosing = false;
-        dialog.querySelector('.close').click();
-        preview(file, sources);
+        await operation();
       } catch (error) {
-        if (dialog.isConnected) errorMessage.textContent = '无法导入：' + error.message;
-        else toast('无法导入：' + error.message);
+        if (dialog.isConnected) showError.textContent = error.message;
+        else toast(error.message);
       } finally {
-        choosing = false;
+        busy = false;
         if (dialog.isConnected) {
-          choose.disabled = false;
-          choose.focus();
+          trigger.disabled = false;
+          trigger.focus();
         }
       }
-    };
+    }
+
+    for (const button of dialog.querySelectorAll('[data-office-template]')) {
+      button.onclick = () => run(async () => {
+        status.hidden = true;
+        const result = await yantaiFiles.saveTemplate(button.dataset.officeTemplate);
+        if (!result.ok) throw Error('模板保存失败：' + result.error);
+        if (!result.value) return;
+        status.textContent = '已保存：' + result.value;
+        status.hidden = false;
+      }, button);
+    }
+
+    choose.onclick = () => run(async () => {
+      const picked = await yantaiFiles.pickImport();
+      if (!picked.ok) throw Error('无法读取文件：' + picked.error);
+      if (!picked.value) return;
+      file = picked.value;
+      dialog.querySelector('[data-office-filename]').textContent = file.name;
+      upload.disabled = false;
+    }, choose);
+
+    upload.onclick = () => run(() => {
+      if (!file) return;
+      const sources = parseOffice(file);
+      if (!sources.length) throw Error('未找到可导入的项目，请填写模板或检查表格内容。');
+      busy = false;
+      dialog.querySelector('.close').click();
+      preview(file, sources);
+    }, upload);
     choose.focus();
   }
 
@@ -387,13 +413,13 @@
               const stage = values.stage || '需求调研';
               project = {
                 id: id(), name: values.name, unit: values.unit, date, createdDate: date,
-                owner: values.owner || '我', type: values.type, background: values.background, stage,
+                owner: values.owner || '我', bu: values.bu || undefined, type: values.type, background: values.background, stage,
                 quotes: [], competitors: [], events: [], files: [], archiveHistory: [], starred: false,
                 stageHistory: [{ id: id(), date, stage, recordedAt, source: '资料库导入' }],
               };
               data.projects.unshift(project);
             } else {
-              for (const key of ['owner', 'type', 'background']) {
+              for (const key of ['owner', 'bu', 'type', 'background']) {
                 if (values[key] && (item.mode === 'update' || !clean(project[key]))) project[key] = values[key];
               }
               if (item.mode === 'update' && values.stage && values.stage !== project.stage) {

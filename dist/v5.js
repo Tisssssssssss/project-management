@@ -16,9 +16,33 @@ projectlist=function(){
 function selectedProjects(all=false){if(all)return data.projects;const ids=new Set(currentIds);return data.projects.filter(p=>ids.has(p.id))}
 function rowsFor(ps){return ps.map(p=>{const e=latest(p),t=data.tasks.filter(t=>t.pid===p.id&&!t.done).sort((a,b)=>a.date.localeCompare(b.date))[0],basis=p.basis||'',cycle=basis.includes('/年')?'年度':basis.includes('/月')?'月度':basis.includes('/总额')?'全周期':'待确认',kind=basis.includes('合同')?'合同':basis.includes('报价')?'报价':basis.includes('预算')?'预算':p.amount==null?'待确认':'参考金额';return [p.unit,p.name,p.background?.trim()||'',p.bu||'',p.owner||'',p.stage,p.amount==null?null:Number(p.amount),'万元',kind,cycle,e?.date||null,e?[e.title,e.body].filter(Boolean).join('\n'):'',t?.title||'',t?.date||null,p.archived?'已归档':'在跟',p.type||'',created(p)||null]})}
 async function exportExcel(all=false){
- if(exportBusy)return;const ps=selectedProjects(all);if(!ps.length){toast('当前筛选结果为空，请调整筛选条件后导出');return}
- exportBusy=true;decorateExport();
- try{const res=await fetch('/api/export-xlsx',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({rows:rowsFor(ps),date:today()})});if(!res.ok){const err=await res.json();throw Error(err.error||'Excel导出失败')};const blob=await res.blob(),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='项目台账_'+today()+'.xlsx';a.click();setTimeout(()=>URL.revokeObjectURL(url),10000);toast(`已导出 ${ps.length} 个项目的 Excel`)}catch(e){toast('导出失败：'+e.message)}finally{exportBusy=false;decorateExport()}
+ if (exportBusy) return;
+ const ps = selectedProjects(all);
+ if (!ps.length && !all) { toast('当前筛选结果为空，请调整筛选条件后导出'); return; }
+ exportBusy = true;
+ decorateExport();
+ try {
+  const rows = rowsFor(ps);
+  if (window.yantaiFiles?.saveProjectExcel) {
+   const result = await yantaiFiles.saveProjectExcel(rows);
+   if (!result.ok) throw Error(result.error);
+   if (!result.value) return;
+   toast(`已保存 Excel · ${ps.length} 个项目`);
+   return;
+  }
+  const res = await fetch('/api/export-xlsx', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({rows,date:today()}) });
+  if (!res.ok) { const error = await res.json(); throw Error(error.error || 'Excel 导出失败'); }
+  const url = URL.createObjectURL(await res.blob()), link = document.createElement('a');
+  link.href = url;
+  link.download = '项目台账_' + today() + '.xlsx';
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 10000);
+ } catch (error) {
+  toast('导出失败：' + error.message);
+ } finally {
+  exportBusy = false;
+  decorateExport();
+ }
 }
 function decorateExport(){
  if(page!=='项目台账'||selected)return;
@@ -37,5 +61,5 @@ action=function(a){if(a==='export'&&page==='项目台账'&&!selected)return expo
 render=function(){hideBackground();previousRender();decorate()};
 document.addEventListener('click',e=>{if(!e.target.closest('.excel-export-group')){const menu=document.querySelector('.excel-export-menu');if(menu){menu.hidden=true;document.querySelector('.excel-export-more')?.setAttribute('aria-expanded','false')}}});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'){hideBackground();const menu=document.querySelector('.excel-export-menu');if(menu && !menu.hidden){menu.hidden=true;const trigger=document.querySelector('.excel-export-more');trigger?.setAttribute('aria-expanded','false');trigger?.focus()}}});
-window.YunchengExcel={rowsFor,selectedProjects};
+window.YunchengExcel={rowsFor,selectedProjects,exportExcel};
 })();

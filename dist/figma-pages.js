@@ -95,12 +95,24 @@
     if (!backup || !restore || !excel) return;
     const list = document.createElement('div');
     list.className = 'figma-settings-rows';
-    const labels = [[backup, '导出完整备份', '本地备份', '备份'],
-      [restore, '从备份文件恢复', '数据恢复', '恢复'],
-      [excel, '导出全部项目 Excel', '项目导出', '导出']];
-    for (const [button, title, note, label] of labels) {
+    const runBackup = async operation => {
+      if (!window.yantaiFiles?.backupAction) return action(operation);
+      try {
+        const result = await yantaiFiles.backupAction(operation);
+        if (!result.ok) throw Error(result.error);
+      } catch (error) {
+        toast('操作失败：' + error.message);
+      }
+    };
+    const labels = [
+      [backup, '导出完整备份', '保存工作区，可选包含附件原件', '备份', () => runBackup('backup')],
+      [restore, '从备份恢复', '支持完整备份文件夹或旧版 JSON', '恢复', () => runBackup('restore')],
+      [excel, '导出全部项目 Excel', '包含已归档项目', '导出', () => window.YunchengExcel.exportExcel(true)],
+    ];
+    for (const [button, title, note, label, run] of labels) {
       button.className = 'figma-record-row';
       button.innerHTML = `<span><strong>${title}</strong><small>${note}</small></span><span class="figma-row-meta"><span>${label}</span>${chevron}</span>`;
+      button.onclick = run;
       list.append(button);
     }
     actions.replaceWith(list);

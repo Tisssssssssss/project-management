@@ -667,3 +667,6 @@
 .office-template-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .office-template-actions button { min-height: 36px; padding-inline: 12px; }
 .office-template-dialog .formerror:empty { display: none; }
+.office-template-actions { align-items: center; }
+.office-template-actions span, .office-template-panel [data-template-status] { overflow-wrap: anywhere; min-width: 0; }
+.office-template-dialog .formerror { padding-inline: 26px; }

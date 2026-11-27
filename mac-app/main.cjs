@@ -1,7 +1,8 @@
 const {app,BrowserWindow,Menu,dialog,shell,screen,ipcMain}=require('electron');
 const fs=require('node:fs'),path=require('node:path');
 const { createHash, randomUUID } = require('node:crypto');
-const {startService}=require('./service.cjs');
+const {startService, validate}=require('./service.cjs');
+const {xlsx}=require('./xlsx.cjs');
 const {createFiles}=require('./files.cjs');
 const { createBackup, inspectBackup, restoreBackup } = require('./workspace-backup.cjs');
 app.setName('砚台泼墨');app.setPath('userData',path.join(app.getPath('appData'),'YantaiInk'));
@@ -28,7 +29,16 @@ function js(code){return win?.webContents.executeJavaScript(code).catch(()=>{})}
 function createWindow(){const area=screen.getPrimaryDisplay().workArea;let pref={};try{pref=JSON.parse(fs.readFileSync(prefsFile,'utf8'))}catch{}const width=Math.min(pref.width||1380,area.width-48),height=Math.min(pref.height||860,area.height-40);
  win=new BrowserWindow({width,height,minWidth:1024,minHeight:620,title:'砚台泼墨',...(isMac?{titleBarStyle:'hiddenInset',trafficLightPosition:{x:16,y:12}}:{}),backgroundColor:'#eef3f8',show:false,webPreferences:{nodeIntegration:false,contextIsolation:true,sandbox:true,partition:'persist:yantai-formal',preload:path.join(__dirname,'preload.cjs')}});
  win.webContents.setWindowOpenHandler(()=>({action:'deny'}));win.webContents.on('will-navigate',(e,url)=>{if(new URL(url).origin!==service.origin)e.preventDefault()});win.webContents.session.setPermissionRequestHandler((_wc,_p,cb)=>cb(false));
- win.webContents.session.on('will-download',async(_event,item)=>{item.pause();const r=await dialog.showSaveDialog(win,{defaultPath:item.getFilename()});if(r.canceled)item.cancel();else{item.setSavePath(r.filePath);item.resume()}});
+ const downloads = win.webContents.session;
+ const handleDownload = (_event, item, source) => {
+  if (source !== win?.webContents) return;
+  item.setSaveDialogOptions({ defaultPath: path.join(app.getPath('downloads'), path.basename(item.getFilename())) });
+  item.once('done', (_done, state) => {
+   if (state === 'interrupted') dialog.showErrorBox('文件保存失败', '请检查保存位置的权限和可用空间后重试。');
+  });
+ };
+ downloads.on('will-download', handleDownload);
+ win.once('closed', () => downloads.off('will-download', handleDownload));
  win.webContents.on('did-finish-load',()=>{win.webContents.insertCSS(css);win.webContents.setZoomFactor(pref.zoom||1)});win.once('ready-to-show',()=>{win.show();win.focus()});win.on('close',()=>{const b=win.getNormalBounds();fs.writeFileSync(prefsFile,JSON.stringify({width:b.width,height:b.height,zoom:win.webContents.getZoomFactor()}),{mode:0o600})});win.on('closed',()=>{win=null});win.loadURL(service.launch);
 }
 async function backup(){const r=await dialog.showSaveDialog(win,{defaultPath:'砚台泼墨备份-'+new Date().toISOString().slice(0,10)+'.sqlite3'});if(r.canceled)return;try{await service.backup(r.filePath);dialog.showMessageBox(win,{message:'数据库备份完成'})}catch(e){dialog.showErrorBox('备份失败',e.message)}}
@@ -51,14 +61,43 @@ async function backupWorkspace() {
  }
 }
 
-async function restoreWorkspace() {
+async function restoreWorkspace({ chooseFormat = false } = {}) {
  try {
   if (await win.webContents.executeJavaScript("Boolean(document.querySelector('.dialog form'))")) {
    throw Error('请先保存或关闭当前编辑窗口');
   }
-  const selection = await dialog.showOpenDialog(win, { properties: ['openDirectory'] });
+  let legacy = false;
+  if (chooseFormat) {
+   const format = await dialog.showMessageBox(win, {
+    type: 'question', message: '选择要恢复的备份格式',
+    buttons: ['完整备份文件夹', '旧版 JSON 文件', '取消'], cancelId: 2,
+   });
+   if (format.response === 2) return;
+   legacy = format.response === 1;
+  }
+  const selection = await dialog.showOpenDialog(win, legacy
+   ? { title: '选择旧版 JSON 备份', properties: ['openFile'], filters: [{ name: 'JSON 备份', extensions: ['json'] }] }
+   : { title: '选择包含 manifest.json 的完整备份文件夹', properties: ['openDirectory'] });
   if (selection.canceled) return;
-  const candidate = await inspectBackup(selection.filePaths[0]);
+  let candidate;
+  if (legacy) {
+   const file = selection.filePaths[0];
+   if ((await fs.promises.stat(file)).size > 12 * 1024 * 1024) throw Error('JSON 备份超过 12 MB');
+   const content = JSON.parse(await fs.promises.readFile(file, 'utf8'));
+   const snapshot = content.data || content;
+   validate(snapshot);
+   if (!Array.isArray(snapshot.audit) || snapshot.projects.some(project => !Array.isArray(project.stageHistory))) {
+    throw Error('旧版备份字段不完整');
+   }
+   candidate = { data: snapshot, files: new Map() };
+  } else {
+   try {
+    candidate = await inspectBackup(selection.filePaths[0]);
+   } catch (error) {
+    if (error.code === 'ENOENT') throw Error('请选择刚导出的完整备份文件夹，文件夹应包含 manifest.json 和 workspace.sqlite3。');
+    throw error;
+   }
+  }
   const { revision } = service.read();
   const approval = await dialog.showMessageBox(win, {
    type: 'warning', message: '用备份替换当前工作区？',
@@ -70,6 +109,7 @@ async function restoreWorkspace() {
   await service.backup(path.join(recovery, 'workspace.sqlite3'));
   await restoreBackup({ candidate, profile: folder, service, files: fileLinks, expectedRevision: revision });
   await win.loadURL(service.launch);
+  await dialog.showMessageBox(win, { message: '工作区恢复完成', detail: '恢复前备份：' + recovery });
  } catch (error) {
   dialog.showErrorBox('工作区恢复失败', error.message);
  }
@@ -119,6 +159,37 @@ function installFileHandlers(){
  const secure=(event)=>{if(!win||event.sender!==win.webContents||event.senderFrame!==win.webContents.mainFrame||new URL(event.senderFrame.url).origin!==service.origin)throw Error('文件操作来源无效');};
  const result=fn=>async(event,arg)=>{try{secure(event);return {ok:true,value:await fn(arg)}}catch(e){return {ok:false,error:e.message}}};
  const limit = 10 * 1024 * 1024;
+ async function saveDocument(bytes, name, extension, label) {
+  const destination = await dialog.showSaveDialog(win, {
+   title: '保存' + label,
+   defaultPath: path.join(app.getPath('downloads'), name),
+   filters: [{ name: label, extensions: [extension] }],
+  });
+  if (destination.canceled) return null;
+  await fs.promises.writeFile(destination.filePath, bytes);
+  return destination.filePath;
+ }
+ ipcMain.handle('files:save-template', result(async format => {
+  if (!['xlsx', 'docx'].includes(format)) throw Error('模板格式无效');
+  const label = format === 'xlsx' ? 'Excel 导入模板' : 'Word 导入模板';
+  const bytes = await fs.promises.readFile(path.join(__dirname, 'runtime/dist/office-templates', 'project-import.' + format));
+  return saveDocument(bytes, '砚台泼墨-' + label + '.' + format, format, label);
+ }));
+ ipcMain.handle('files:save-project-excel', result(rows =>
+  saveDocument(xlsx(rows), '项目台账_' + new Date().toLocaleDateString('sv-SE') + '.xlsx', 'xlsx', '项目台账 Excel')
+ ));
+ let workspaceOperation = false;
+ ipcMain.handle('workspace:backup-action', result(async operation => {
+  if (!['backup', 'restore'].includes(operation)) throw Error('备份操作无效');
+  if (workspaceOperation) throw Error('正在处理另一项备份操作');
+  workspaceOperation = true;
+  try {
+   if (operation === 'backup') await backupWorkspace();
+   else await restoreWorkspace({ chooseFormat: true });
+  } finally {
+   workspaceOperation = false;
+  }
+ }));
  let pendingImport;
  let pickingImport = false;
  async function readOffice(filename) {
