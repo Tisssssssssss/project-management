@@ -20,3 +20,13 @@ button:disabled{opacity:.6;cursor:default}
 .login-actions .link{width:auto;min-height:30px;padding:3px 0;color:#255bc1;background:transparent}
 .notice{font-size:12px}.notice:empty{display:none}
 body:has(.login-card){height:auto!important;overflow:auto!important;box-sizing:border-box;padding-bottom:16px}
+.login-actions{gap:18px}
+.captcha-refresh{display:flex;align-items:center;gap:6px;padding:2px 8px;min-width:112px;justify-content:center}
+.captcha-refresh img{display:block;width:94px;height:auto}
+.login-card[data-mode="register"]{width:min(470px,calc(100vw - 48px));margin-block:12px;padding:22px 30px}
+.login-card[data-mode="register"] h1{margin-top:12px}
+.login-card[data-mode="register"] form{gap:9px 12px;margin-top:14px}
+@media(min-width:480px){
+ .login-card[data-mode="register"] form{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .login-card[data-mode="register"] form>:not(label:has([name="password"],[name="confirmation"])){grid-column:1/-1}
+}

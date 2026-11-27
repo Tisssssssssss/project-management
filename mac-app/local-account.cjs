@@ -110,25 +110,37 @@ async function localAccount(directory, sendCode) {
         nextAttempt = 0;
       } finally { busy = false; }
     },
-    async login({ username, password, email, code }) {
+    async register({ username, password, confirmation, email, code }) {
+      requireMail();
+      if (busy || account) throw Error('本机已经有账号，请登录');
+      const name = typeof username === 'string' ? username.trim() : '';
+      const address = emailAddress(email);
+      if (!name || name.length > 64 || !isEmail(address)) throw Error('请填写有效的用户名和邮箱');
+      if (password !== confirmation) throw Error('两次输入的密码不一致');
+      busy = true;
+      try {
+        const record = await passwordRecord(password);
+        verify('setup', address, code);
+        await replace({ username: name, ...record, email: address });
+        challenges.clear();
+        session = randomBytes(32).toString('hex');
+        return session;
+      } finally {
+        busy = false;
+      }
+    },
+    async login({ username, password }) {
+      if (!account) throw Error('尚未注册，请先创建本机账号');
       if (busy || Date.now() < nextAttempt) throw Error('请稍候再试');
       const name = typeof username === 'string' ? username.trim() : '';
       if (!name || name.length > 64 || typeof password !== 'string' || password.length > 128) throw Error('请检查账号和密码');
       busy = true;
       try {
-        if (!account) {
-          const record = await passwordRecord(password);
-          const address = emailAddress(email);
-          if (sendCode) verify('setup', address, code);
-          await replace({ username: name, ...record, ...(sendCode ? { email: address } : {}) });
-          challenges.clear();
-        } else {
-          const actual = await derive(password, account.salt, 32);
-          if (!timingSafeEqual(actual, Buffer.from(account.hash, 'hex')) || account.username !== name) {
-            failures++;
-            nextAttempt = Date.now() + Math.min(30000, 500 * 2 ** Math.min(failures, 6));
-            throw Error('账号或密码错误');
-          }
+        const actual = await derive(password, account.salt, 32);
+        if (!timingSafeEqual(actual, Buffer.from(account.hash, 'hex')) || account.username !== name) {
+          failures++;
+          nextAttempt = Date.now() + Math.min(30000, 500 * 2 ** Math.min(failures, 6));
+          throw Error('账号或密码错误');
         }
         failures = 0;
         nextAttempt = 0;
