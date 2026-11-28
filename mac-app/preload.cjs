@@ -1,6 +1,8 @@
 const {contextBridge,ipcRenderer}=require('electron');
 contextBridge.exposeInMainWorld('yantaiFiles',Object.freeze({
  rankWorkPlan:()=>ipcRenderer.invoke('work-plan:rank'),
+ sessionResumeState:()=>ipcRenderer.invoke('session-resume:get'),
+ setSessionResume:value=>ipcRenderer.invoke('session-resume:set',value),
  memoryState:()=>ipcRenderer.invoke('memory:state'),
  memoryEnable:value=>ipcRenderer.invoke('memory:enable',value),
  memoryList:()=>ipcRenderer.invoke('memory:list'),

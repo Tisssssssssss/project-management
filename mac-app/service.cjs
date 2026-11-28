@@ -5,9 +5,9 @@ const {localAccount}=require('./local-account.cjs');
 const {accountMail}=require('./account-mail.cjs');
 const {accountCaptcha}=require('./account-captcha.cjs');
 function validate(d){if(!d||d.schemaVersion!==3||!Array.isArray(d.projects)||!Array.isArray(d.tasks)||!Array.isArray(d.ledger))throw Error('工作空间格式无效');const ids=new Set;for(const p of d.projects){if(!p.id||!p.name?.trim()||!p.unit?.trim()||ids.has(p.id)||!Array.isArray(p.events))throw Error('项目数据无效');ids.add(p.id)}for(const r of d.ledger)if(!ids.has(r.pid)||!Number.isSafeInteger(r.cents)||r.cents<0)throw Error('金额记录无效');for(const t of d.tasks)if(t.pid&&!ids.has(t.pid))throw Error('待办关联无效');}
-async function startService({directory,assets,accountDirectory,sendAccountCode,unlockMailSecret}){
+async function startService({directory,assets,accountDirectory,sendAccountCode,unlockMailSecret,sessionResume}){
  const captcha = accountDirectory ? accountCaptcha() : null;
- const account = accountDirectory ? await localAccount(accountDirectory, sendAccountCode ?? await accountMail(accountDirectory, unlockMailSecret)) : null;
+ const account = accountDirectory ? await localAccount(accountDirectory, sendAccountCode ?? await accountMail(accountDirectory, unlockMailSecret), sessionResume) : null;
  fs.mkdirSync(directory,{recursive:true,mode:0o700});const dbPath=path.join(directory,'workspace.sqlite3'),db=new DatabaseSync(dbPath);db.exec('PRAGMA journal_mode=WAL; PRAGMA busy_timeout=5000; CREATE TABLE IF NOT EXISTS snapshots (revision INTEGER PRIMARY KEY, created TEXT DEFAULT CURRENT_TIMESTAMP, payload TEXT NOT NULL)');
  const read=()=>{const row=db.prepare('SELECT revision,payload FROM snapshots ORDER BY revision DESC LIMIT 1').get();return {revision:row?.revision||0,data:row?JSON.parse(row.payload):{schemaVersion:3,modelVersion:3,projects:[],ledger:[],tasks:[],finance:[],audit:[]}}};
  function replace(data, revision) {
@@ -74,7 +74,13 @@ async function startService({directory,assets,accountDirectory,sendAccountCode,u
   try{
    if(req.headers.host!==new URL(origin).host)return json(403,{error:'来源无效'});
    const u=new URL(req.url,origin);
-   if(u.pathname==='/launch'&&u.searchParams.get('key')===token){res.writeHead(302,{'Set-Cookie':`yantai_session=${token}; HttpOnly; SameSite=Strict; Path=/`,'Location':account?'/desktop-login.html':'/workspace.html?desktop=app','Cache-Control':'no-store'});return res.end();}
+   if(u.pathname==='/launch'&&u.searchParams.get('key')===token){
+    const activeSession = account?.launchSession();
+    const cookies = [`yantai_session=${token}; HttpOnly; SameSite=Strict; Path=/`];
+    if (activeSession) cookies.push(`yantai_account=${activeSession}; HttpOnly; SameSite=Strict; Path=/`);
+    res.writeHead(302,{'Set-Cookie':cookies,'Location':account && !activeSession ? '/desktop-login.html' : '/workspace.html?desktop=app','Cache-Control':'no-store'});
+    return res.end();
+   }
    if(!req.headers.cookie?.split(';').some(c=>c.trim()===`yantai_session=${token}`))return json(403,{error:'请从砚台泼墨 App 打开'});
    if(req.headers.origin&&req.headers.origin!==origin)return json(403,{error:'来源不匹配'});
    if (account) {
@@ -138,6 +144,6 @@ async function startService({directory,assets,accountDirectory,sendAccountCode,u
   }catch(e){json(400,{error:e.message||'操作失败'})}
  });
  await new Promise((resolve,reject)=>{server.once('error',reject);server.listen(0,'127.0.0.1',resolve)});origin=`http://127.0.0.1:${server.address().port}`;
- return {origin,async reloadMail(){if(account)account.setMail(await accountMail(accountDirectory,unlockMailSecret))},isUnlocked:()=>!account||account.unlocked,lock:()=>account?.lock(),launch:origin+'/launch?key='+token,read,replace,snapshotRetention,pruneSnapshots,compactSnapshots,dbPath,async backup(file){await backup(db,file)},async close(){await new Promise(r=>server.close(r));db.close()}};
+ return {origin,async reloadMail(){if(account)account.setMail(await accountMail(accountDirectory,unlockMailSecret))},isUnlocked:()=>!account||account.unlocked,lock:()=>account?.lock(),enableResume:()=>account?.enableResume(),launch:origin+'/launch?key='+token,read,replace,snapshotRetention,pruneSnapshots,compactSnapshots,dbPath,async backup(file){await backup(db,file)},async close(){await new Promise(r=>server.close(r));db.close()}};
 }
 module.exports={startService,validate};

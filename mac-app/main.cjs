@@ -6,12 +6,13 @@ const {mailSettings,saveMailSettings}=require('./account-mail.cjs');
 const {xlsx}=require('./xlsx.cjs');
 const {reminderSettings}=require('./reminders.cjs');
 const {localMemory}=require('./memory.cjs');
+const {sessionResume}=require('./session-resume.cjs');
 const {createFiles}=require('./files.cjs');
 const { createBackup, inspectBackup, restoreBackup } = require('./workspace-backup.cjs');
 const workPlan = require('./runtime/dist/work-plan.js');
 app.setName('砚台泼墨');app.setPath('userData',path.join(app.getPath('appData'),'YantaiInk'));
 const isMac = process.platform === 'darwin';
-let service,win,closing=false,quitting=false,css,fileLinks,reminders,memory,tray,reminderTimer,notice;
+let service,win,closing=false,quitting=false,css,fileLinks,reminders,memory,resume,tray,reminderTimer,notice;
 let notificationTarget;
 const folder=app.getPath('userData'),prefsFile=path.join(folder,'window.json');
 if(!app.requestSingleInstanceLock())app.quit();else{app.on('second-instance',()=>showWindow());app.whenReady().then(start).catch(fail)}
@@ -19,11 +20,12 @@ async function start(){
  fileLinks=createFiles(folder);
  reminders=reminderSettings(folder);
  memory=localMemory(folder);
+ resume=sessionResume(folder,safeStorage);
  if (!isMac) app.setAppUserModelId('local.yantai.ink');
  installFileHandlers();
  css=fs.readFileSync(path.join(__dirname,'desktop.css'),'utf8');
  if (!isMac) css += '\n:root{--desktop-title-height:0px}body:before{display:none}';
- service=await startService({directory:path.join(folder,'data'),assets:path.join(__dirname,'runtime/dist'),accountDirectory:folder,unlockMailSecret:bytes=>safeStorage.decryptString(bytes)});
+ service=await startService({directory:path.join(folder,'data'),assets:path.join(__dirname,'runtime/dist'),accountDirectory:folder,unlockMailSecret:bytes=>safeStorage.decryptString(bytes),sessionResume:resume});
  const backups=path.join(folder,'backups');fs.mkdirSync(backups,{recursive:true,mode:0o700});await service.backup(path.join(backups,'startup-'+new Date().toISOString().replace(/[:.]/g,'-')+'.sqlite3'));const files=fs.readdirSync(backups).filter(f=>f.startsWith('startup-')).sort();for(const f of files.slice(0,-14))fs.unlinkSync(path.join(backups,f));
  Menu.setApplicationMenu(Menu.buildFromTemplate([
  {label:app.name,submenu:[{role:'about'},{type:'separator'},{label:'打开数据与备份目录',click:()=>{if(service.isUnlocked())shell.openPath(folder)}},{label:'退出登录',click:lockWorkspace},...(isMac?[{type:'separator'},{role:'hide'},{role:'hideOthers'},{role:'unhide'}]:[]),{type:'separator'},{role:'quit'}]},
@@ -58,7 +60,8 @@ async function lockWorkspace() {
   dialog.showErrorBox('请先关闭编辑窗口', '保存或关闭正在编辑的表单后，再退出登录。');
   return;
  }
- service.lock();
+ try { service.lock(); }
+ catch { dialog.showErrorBox('无法清除登录恢复记录', '请检查工作区目录权限后再试。'); }
  await win.loadURL(service.launch);
 }
 
@@ -245,6 +248,12 @@ app.on('before-quit',e=>{
 function installFileHandlers(){
  const secure=(event)=>{if(!service?.isUnlocked()||!win||event.sender!==win.webContents||event.senderFrame!==win.webContents.mainFrame||new URL(event.senderFrame.url).origin!==service.origin)throw Error('文件操作来源无效');};
  const result=fn=>async(event,arg)=>{try{secure(event);return {ok:true,value:await fn(arg)}}catch(e){return {ok:false,error:e.message}}};
+ ipcMain.handle('session-resume:get', result(() => resume.state()));
+ ipcMain.handle('session-resume:set', result(enabled => {
+  resume.update(enabled);
+  if (enabled) service.enableResume();
+  return resume.state();
+ }));
  ipcMain.handle('memory:state', result(() => memory.state()));
  ipcMain.handle('memory:enable', result(value => memory.enable(value)));
  ipcMain.handle('memory:list', result(() => memory.list()));

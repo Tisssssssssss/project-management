@@ -183,5 +183,26 @@
     } catch (error) { toast(error.message); }
   }
 
-  window.YantaiPreferences = { reminders, memory, mail, verifyEmail };
+  async function loginSession() {
+    try {
+      const state = await call(yantaiFiles.sessionResumeState());
+      const form = settingsDrawer('登录设置', `<div class="field full">
+        <p>${state.available ? '正常退出 App 后，仍可在本次系统登录期间直接打开工作区。关机、重启或主动退出登录后需要重新验证。' : '当前系统会话无法恢复登录，重新打开 App 时需要验证。'}</p>
+        <label class="settings-check"><input type="checkbox" name="resume" ${state.enabled && state.available ? 'checked' : ''} ${state.available ? '' : 'disabled'}> 本次开机内保持登录</label>
+      </div>`);
+      if (!state.available) return;
+      const save = addPrimary(form, '保存设置');
+      save.onclick = async () => {
+        save.disabled = true;
+        try {
+          await call(yantaiFiles.setSessionResume(form.elements.resume.checked));
+          form.querySelector('.cancel').click();
+          toast('登录设置已保存');
+        } catch (error) { form.querySelector('.formerror').textContent = error.message; }
+        finally { save.disabled = false; }
+      };
+    } catch (error) { toast(error.message); }
+  }
+
+  window.YantaiPreferences = { reminders, memory, mail, verifyEmail, loginSession };
 })();

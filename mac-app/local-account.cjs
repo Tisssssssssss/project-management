@@ -1,13 +1,13 @@
 const fs = require('node:fs/promises');
 const path = require('node:path');
-const { randomBytes, randomInt, scrypt, timingSafeEqual, createHmac } = require('node:crypto');
+const { randomBytes, randomInt, scrypt, timingSafeEqual, createHmac, createHash } = require('node:crypto');
 const { promisify } = require('node:util');
 
 const derive = promisify(scrypt);
 const emailAddress = value => typeof value === 'string' ? value.trim().toLowerCase() : '';
 const isEmail = value => value.length <= 254 && /^[a-z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-z0-9-]+(?:\.[a-z0-9-]+)+$/i.test(value);
 
-async function localAccount(directory, sendCode) {
+async function localAccount(directory, sendCode, resume) {
   const filename = path.join(directory, 'account.json');
   let account;
   try {
@@ -21,6 +21,17 @@ async function localAccount(directory, sendCode) {
   const challenges = new Map();
   const secret = randomBytes(32);
   const digest = (purpose, email, code) => createHmac('sha256', secret).update(JSON.stringify([purpose, email, code])).digest();
+
+  const binding = () => account && createHash('sha256')
+    .update(JSON.stringify([account.username, account.salt, account.hash])).digest('hex');
+  const mintSession = () => { session = randomBytes(32).toString('hex'); return session; };
+  if (resume?.restore(binding())) mintSession();
+
+  function rememberSession() {
+    try { resume?.remember(binding()); }
+    catch { console.error('无法保存本次开机的登录恢复记录'); }
+    return mintSession();
+  }
 
   async function replace(candidate) {
     const temporary = filename + '.' + randomBytes(8).toString('hex') + '.tmp';
@@ -61,7 +72,9 @@ async function localAccount(directory, sendCode) {
     setMail(sender) { sendCode = sender; challenges.clear(); },
     get unlocked() { return Boolean(session); },
     matches(value) { return Boolean(session && value !== undefined && value === session); },
-    lock() { session = undefined; challenges.delete('bind'); },
+    launchSession: () => session,
+    enableResume() { if (session) resume?.remember(binding()); },
+    lock() { session = undefined; challenges.delete('bind'); resume?.clear(); },
     async requestCode({ purpose, email }, authenticated) {
       requireMail();
       const address = emailAddress(email);
@@ -104,6 +117,7 @@ async function localAccount(directory, sendCode) {
       verify('reset', address, code);
       busy = true;
       try {
+        resume?.clear();
         await replace({ ...account, ...await passwordRecord(password) });
         session = undefined;
         challenges.clear();
@@ -124,8 +138,7 @@ async function localAccount(directory, sendCode) {
         verify('setup', address, code);
         await replace({ username: name, ...record, email: address });
         challenges.clear();
-        session = randomBytes(32).toString('hex');
-        return session;
+        return rememberSession();
       } finally {
         busy = false;
       }
@@ -146,8 +159,7 @@ async function localAccount(directory, sendCode) {
         failures = 0;
         nextAttempt = 0;
         challenges.delete('bind');
-        session = randomBytes(32).toString('hex');
-        return session;
+        return rememberSession();
       } finally {
         busy = false;
       }

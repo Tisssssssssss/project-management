@@ -15,7 +15,7 @@ async function packageWindows() {
     const memoryRuntime = await require('./bundle-memory.cjs').bundleWindowsMemory(staging);
     const runtimeFiles = [
       'main.cjs', 'preload.cjs', 'files.cjs', 'workspace-backup.cjs',
-      'service.cjs', 'local-account.cjs', 'account-mail.cjs', 'account-captcha.cjs', 'reminders.cjs', 'memory.cjs', 'mem0-local.py', 'xlsx.cjs', 'desktop.css',
+      'service.cjs', 'local-account.cjs', 'session-resume.cjs', 'account-mail.cjs', 'account-captcha.cjs', 'reminders.cjs', 'memory.cjs', 'mem0-local.py', 'xlsx.cjs', 'desktop.css',
     ];
     await Promise.all(runtimeFiles.map(file => fs.copyFile(path.join(desktop, file), path.join(app, file))));
     await fs.writeFile(path.join(app, 'package.json'), JSON.stringify({
