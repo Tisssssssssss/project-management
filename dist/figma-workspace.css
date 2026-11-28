@@ -97,7 +97,7 @@
 }
 .unified-layout .window-ledger .tablewrap tbody td { padding-block: 15px !important; }
 .figma-today .daily-counts { display: none; }
-.figma-today .daily-list { min-height: 100%; }
+.figma-today .daily-list { min-height: 0; }
 .figma-record-panel, .unified-layout .settings-v3 { min-height: 100%; }
 .figma-record-panel { padding: 0 20px; }
 .figma-record-tabs { display: flex; gap: 16px; padding-block: 10px; flex-wrap: wrap; }
@@ -860,3 +860,50 @@
 }
 .unified-layout .project-summary > div { min-width: 0; }
 .unified-layout .project-summary span { white-space: nowrap; }
+
+.unified-layout .unified-main:has(> .window-today) {
+  height: calc(100dvh - var(--desktop-title-height, 0px));
+  min-height: 0;
+}
+.unified-layout .unified-content.window-today {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+}
+.unified-layout .window-today > .daily {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  margin: 0;
+  width: 100%;
+  max-width: none;
+}
+.unified-layout .window-today .daily-hero { flex: none; }
+.unified-layout .window-today .daily-grid {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  align-items: stretch;
+}
+.unified-layout .window-today .daily-grid .daily-list-head {
+  position: sticky;
+  top: 0;
+  z-index: 4;
+  background: #fff;
+}
+.unified-layout .window-today .daily-grid > .daily-list {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+}
+.unified-layout .window-today .daily-plan {
+  flex: 0 1 auto;
+  max-height: 45%;
+  overflow-y: auto;
+}
+.unified-layout .daily-grid .daily-task:last-of-type:not(:first-of-type) .daily-action-popover .figma-secondary-body {
+  top: auto;
+  bottom: calc(100% + 4px);
+}
