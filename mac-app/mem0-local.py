@@ -30,7 +30,33 @@ class LocalEmbedding(EmbeddingBase):
         return [x / length for x in vector]
 
 
+def rank_plan(request):
+    from river import linear_model
+
+    models = {}
+    examples = {}
+    for item in request["feedback"]:
+        group = (item["stage"], item["result"])
+        model = models.setdefault(group, linear_model.LogisticRegression())
+        model.learn_one({"action_" + item["actionId"]: 1}, item["accepted"])
+        examples[group] = examples.get(group, 0) + 1
+    scores = []
+    for row in request["rows"]:
+        group = (row["stage"], row["result"])
+        if examples.get(group, 0) < 3 or len(row["options"]) < 2:
+            scores.append({"choice": 0, "score": 0.5})
+            continue
+        model = models[group]
+        probabilities = [model.predict_proba_one({"action_" + action: 1}).get(True, 0.5)
+                         for action in row["options"]]
+        choice = max(range(len(probabilities)), key=probabilities.__getitem__)
+        scores.append({"choice": choice, "score": probabilities[choice]})
+    return scores
+
+
 def execute(root, request):
+    if request["op"] == "rank-plan":
+        return rank_plan(request)
     root.mkdir(parents=True, exist_ok=True)
     memory = Memory.from_config({
         "llm": {"provider": "openai", "config": {

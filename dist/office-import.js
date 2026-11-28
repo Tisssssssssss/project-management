@@ -558,7 +558,7 @@
               const date = values.date || today();
               const stage = values.stage || '需求调研';
               project = {
-                id: id(), name: values.name, unit: values.unit, date, createdDate: date,
+                id: id(), name: values.name, unit: values.unit, date, createdDate: date, workPlanRecordedOn: today(),
                 owner: values.owner || '我', bu: values.bu || undefined, type: values.type, background: values.background, stage,
                 quotes: [], competitors: [], events: [], files: [], archiveHistory: [], starred: false,
                 stageHistory: [{ id: id(), date, stage, recordedAt, source: '资料库导入' }],

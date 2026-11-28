@@ -47,6 +47,7 @@ function localMemory(profile) {
       else if (value === false) fs.writeFileSync(disabled, '', { mode: 0o600 });
       else throw Error('请设置有效的记忆开关');
     },
+    rankPlan: (rows, feedback) => invoke({ op: 'rank-plan', rows, feedback }),
     list: () => invoke({ op: 'list' }),
     clear: () => invoke({ op: 'clear' }),
     remove(id) {

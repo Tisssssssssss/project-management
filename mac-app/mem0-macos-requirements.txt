@@ -31,3 +31,6 @@ truststore==0.10.5
 typing-extensions==4.16.0
 typing-inspection==0.4.5
 urllib3==2.8.0
+narwhals==2.29.0
+river==0.27.0
+scipy==1.18.1

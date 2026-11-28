@@ -33,10 +33,14 @@ function reminderSettings(directory) {
         (task.date < day || (task.date === day && time >= settings.time)) &&
         settings.sent[task.id] !== task.date);
     },
-    sent(tasks, workspace) {
+    planDue(day, now = new Date()) {
+      return settings.enabled && now.toTimeString().slice(0, 5) >= settings.time && settings.planSentDay !== day;
+    },
+    sent(tasks, workspace, planDay) {
       const active = new Set(workspace.tasks.filter(task => !task.done).map(task => task.id));
       settings.sent = Object.fromEntries(Object.entries(settings.sent).filter(([key]) => active.has(key)));
       for (const task of tasks) settings.sent[task.id] = task.date;
+      if (planDay) settings.planSentDay = planDay;
       save();
     },
   };

@@ -1,11 +1,13 @@
 const {contextBridge,ipcRenderer}=require('electron');
 contextBridge.exposeInMainWorld('yantaiFiles',Object.freeze({
+ rankWorkPlan:()=>ipcRenderer.invoke('work-plan:rank'),
  memoryState:()=>ipcRenderer.invoke('memory:state'),
  memoryEnable:value=>ipcRenderer.invoke('memory:enable',value),
  memoryList:()=>ipcRenderer.invoke('memory:list'),
  memoryRead:value=>ipcRenderer.invoke('memory:read',value),
  memoryReadMany:values=>ipcRenderer.invoke('memory:read-many',values),
  memoryWrite:value=>ipcRenderer.invoke('memory:write',value),
+ memoryLearnPlan:value=>ipcRenderer.invoke('memory:learn-plan',value),
  memoryLearn:value=>ipcRenderer.invoke('memory:learn',value),
  memoryClear:()=>ipcRenderer.invoke('memory:clear'),
  memoryDelete:id=>ipcRenderer.invoke('memory:delete',id),

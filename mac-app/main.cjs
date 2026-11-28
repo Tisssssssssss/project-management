@@ -8,6 +8,7 @@ const {reminderSettings}=require('./reminders.cjs');
 const {localMemory}=require('./memory.cjs');
 const {createFiles}=require('./files.cjs');
 const { createBackup, inspectBackup, restoreBackup } = require('./workspace-backup.cjs');
+const workPlan = require('./runtime/dist/work-plan.js');
 app.setName('砚台泼墨');app.setPath('userData',path.join(app.getPath('appData'),'YantaiInk'));
 const isMac = process.platform === 'darwin';
 let service,win,closing=false,quitting=false,css,fileLinks,reminders,memory,tray,reminderTimer,notice;
@@ -65,21 +66,25 @@ function checkReminders() {
  if (quitting || notice || !service || !Notification.isSupported()) return;
  const workspace = service.read().data;
  const due = reminders.due(workspace);
- if (!due.length) return;
+ const now = new Date();
+ const planDay = workPlan.dayOf(now);
+ const planCount = reminders.planDue(planDay, now)
+  ? workPlan.plan(workspace, planDay).filter(row => row.kind === 'suggestion').length : 0;
+ if (!due.length && !planCount) return;
  const target = due.length === 1 ? due[0] : null;
  try {
   const notification = new Notification({
    title: '砚台泼墨 · 今日工作',
-   body: target ? '有一项待办需要跟进，打开 App 查看。' : `有 ${due.length} 项待办已到期，打开 App 查看。`,
+   body: planCount ? `有 ${planCount} 项计划待确认${due.length ? `，另有 ${due.length} 项到期待办` : ''}。打开 App 查看。` : target ? '有一项待办需要跟进，打开 App 查看。' : `有 ${due.length} 项待办已到期，打开 App 查看。`,
   });
   notice = notification;
   notification.on('click', () => {
-   notificationTarget = target?.id || '';
+   notificationTarget = planCount ? 'work-plan' : target?.id || '';
    showWindow();
    if (service.isUnlocked()) navigateReminder();
   });
   notification.once('show', () => {
-   try { reminders.sent(due, workspace); }
+   try { reminders.sent(due, workspace, planCount ? planDay : undefined); }
    catch (error) { console.error('无法保存提醒记录', error.message); }
   });
   notification.once('failed', () => { notice = null; });
@@ -256,6 +261,32 @@ function installFileHandlers(){
    throw Error('待办尚未确认');
   }
   await memory.write({ stage: suggested.stage, result: suggested.result, projectId: task.pid, action: task.title });
+ }));
+ ipcMain.handle('memory:learn-plan', result(async ({ key, taskId }) => {
+  const state = memory.state();
+  if (!state.enabled || !state.installed) return;
+  const { data } = service.read();
+  const entry = data.workPlanDecisions?.[key];
+  const task = data.tasks.find(item => item.id === taskId);
+  if (!task || !entry || entry.kind !== 'accept' || entry.taskId !== taskId ||
+      JSON.parse(key)[0] !== task.pid) throw Error('待办尚未确认');
+  await memory.write({ stage: entry.stage, result: entry.result, projectId: task.pid, action: task.title });
+ }));
+ ipcMain.handle('work-plan:rank', result(async () => {
+  const state = memory.state();
+  if (!state.enabled || !state.installed) return [];
+  const { data } = service.read();
+  const tomorrow = workPlan.plusDay(workPlan.dayOf(new Date()));
+  const rows = workPlan.plan(data, tomorrow).filter(row => row.key && row.date <= tomorrow).slice(0, 200);
+  if (!rows.length) return [];
+  const feedback = Object.values(data.workPlanDecisions || {})
+   .filter(entry => entry && ['accept', 'skip'].includes(entry.kind) && typeof entry.actionId === 'string' &&
+    entry.actionId.length <= 140 && typeof entry.accepted === 'boolean' && typeof entry.recordedAt === 'string')
+   .sort((a, b) => a.recordedAt.localeCompare(b.recordedAt))
+   .slice(-400);
+  if (feedback.length < 3) return [];
+  const ranked = await memory.rankPlan(rows.map(({ stage, result, options }) => ({ stage, result, options })), feedback);
+  return ranked.map(({choice}, index) => ({ key: rows[index].key, action: rows[index].options[choice] }));
  }));
  ipcMain.handle('memory:delete', result(id => memory.remove(id)));
  ipcMain.handle('mail:settings', result(() => mailSettings(folder)));

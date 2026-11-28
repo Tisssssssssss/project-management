@@ -23,9 +23,9 @@
   async function reminders() {
     try {
       const settings = await call(yantaiFiles.reminderSettings());
-      const form = settingsDrawer('系统通知', `<div class="field full"><p>${settings.supported ? 'App 在后台运行时会检查到期待办。系统通知权限可在系统设置中调整。' : '当前系统不支持桌面通知，仍可在今日工作查看待办。'}</p>
+      const form = settingsDrawer('系统通知', `<div class="field full"><p>${settings.supported ? 'App 在后台运行时会检查到期待办和需要确认的明日计划。系统通知权限可在系统设置中调整。' : '当前系统不支持桌面通知，仍可在今日工作查看待办。'}</p>
         <label class="settings-check"><input type="checkbox" name="enabled" ${settings.enabled ? 'checked' : ''}> 启用系统通知</label></div>` +
-        field('每日到期提醒时间', 'time', 'time', settings.time));
+        field('每日工作提醒时间', 'time', 'time', settings.time));
       const button = addPrimary(form, '保存设置');
       button.onclick = async () => {
         button.disabled = true;
