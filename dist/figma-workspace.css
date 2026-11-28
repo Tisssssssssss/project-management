@@ -827,3 +827,29 @@
   color: var(--workspace-accent);
   background: #fff;
 }
+
+.unified-layout .daily-action-popover .figma-secondary-body {
+  width: max-content;
+  box-sizing: border-box;
+  padding: 8px;
+}
+.unified-layout .daily-action-popover .daily-task-actions {
+  max-width: none;
+  margin: 0;
+  justify-content: flex-start;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.unified-layout .daily-action-popover .daily-task-actions button {
+  min-width: 48px;
+  min-height: 32px;
+  padding: 4px 10px;
+  border-radius: 8px;
+  color: var(--workspace-ink);
+  font-size: 12px;
+  white-space: nowrap;
+}
+.unified-layout .daily-action-popover .daily-task-actions button.primary {
+  border-color: var(--workspace-accent);
+  color: #fff;
+}

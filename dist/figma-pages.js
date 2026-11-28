@@ -210,7 +210,7 @@
         list?.querySelector('.daily-list-filters')
       ], 'daily-scope-popover');
       for (const row of list?.querySelectorAll('.daily-task') || []) {
-        foldControls(row, '待办操作', [row.querySelector('.daily-task-actions')]);
+        foldControls(row, '待办操作', [row.querySelector('.daily-task-actions')], 'daily-action-popover');
       }
     } else if (page === '资料知识库') {
       library(content);
