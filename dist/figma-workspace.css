@@ -792,3 +792,36 @@
 .daily-plan-meta time { white-space: nowrap; }
 .daily-plan-row .daily-plan-actions { max-width: none; margin-inline-start: auto; gap: 8px; }
 .daily-plan-actions button { white-space: nowrap; }
+
+.unified-layout .daily-scope-popover .figma-secondary-body {
+  width: min(238px, calc(100vw - var(--shell-side, 0px) - 56px));
+  box-sizing: border-box;
+}
+.unified-layout .daily-scope-popover .daily-list-filters {
+  display: grid;
+  gap: 8px;
+  background: transparent;
+}
+.unified-layout .daily-scope-popover .daily-list-filters > span {
+  color: #5d7089;
+  font-size: 12px;
+  line-height: 1.5;
+}
+.unified-layout .daily-scope-popover .seg {
+  display: grid;
+  grid-template-columns: 1.5fr 1fr;
+  gap: 4px;
+  padding: 3px;
+  border-radius: 8px;
+  background: #eaf0f6;
+}
+.unified-layout .daily-scope-popover .seg button {
+  min-height: 32px;
+  padding: 4px 8px;
+  font-size: 12px;
+  white-space: nowrap;
+}
+.unified-layout .daily-scope-popover .seg button.on {
+  color: var(--workspace-accent);
+  background: #fff;
+}

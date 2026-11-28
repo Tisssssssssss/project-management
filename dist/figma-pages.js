@@ -178,11 +178,12 @@
     }
   }
 
-  function foldControls(host, title, controls) {
+  function foldControls(host, title, controls, variant = '') {
     const items = controls.filter(Boolean);
     if (!host || !items.length) return;
     const details = document.createElement('details');
     details.className = 'figma-secondary';
+    if (variant) details.classList.add(variant);
     const summary = document.createElement('summary');
     summary.setAttribute('aria-label', title);
     summary.title = title;
@@ -231,10 +232,11 @@
       panel.append(chart);
     } else if (page === '待办与风险') {
       content.classList.add('figma-today');
-      foldControls(content.querySelector('.daily-list-head'), '待办范围', [
-        content.querySelector('.daily-list-filters')
-      ]);
-      for (const row of content.querySelectorAll('.daily-task')) {
+      const list = content.querySelector('.daily-grid .daily-list');
+      foldControls(list?.querySelector('.daily-list-head'), '待办范围', [
+        list?.querySelector('.daily-list-filters')
+      ], 'daily-scope-popover');
+      for (const row of list?.querySelectorAll('.daily-task') || []) {
         foldControls(row, '待办操作', [row.querySelector('.daily-task-actions')]);
       }
     } else if (page === '资料知识库') {
