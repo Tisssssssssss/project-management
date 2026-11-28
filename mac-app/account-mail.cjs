@@ -29,20 +29,24 @@ function transportFor(config) {
 async function accountMail(directory, unlock) {
   const config = await readConfiguration(directory);
   if (!config) return null;
-  try {
-    if (config.encryptedPassword) config.password = unlock?.(Buffer.from(config.encryptedPassword, 'base64'));
-  } catch {
-    console.error('本机邮件凭据无法解锁');
-    return null;
-  }
-  if (!validate(config)) {
+  const encrypted = typeof config.encryptedPassword === 'string' && Boolean(config.encryptedPassword);
+  if (!validate({ ...config, password: encrypted ? 'protected' : config.password })) {
     console.error('邮箱服务配置不完整');
     return null;
   }
   return async ({ email, code, purpose }) => {
+    let password = config.password;
+    if (encrypted) {
+      try {
+        password = unlock?.(Buffer.from(config.encryptedPassword, 'base64'));
+        if (!password) throw Error();
+      } catch {
+        throw Error('无法读取邮箱授权码，请授权访问钥匙串或重新配置发信服务。');
+      }
+    }
     try {
       const title = purpose === 'reset' ? '重置登录密码' : '验证绑定邮箱';
-      const result = await transportFor(config).sendMail({
+      const result = await transportFor({ ...config, password }).sendMail({
         from: config.from, to: email, subject: '砚台泼墨 · ' + title,
         text: `你的${title}验证码是 ${code}，10 分钟内有效，仅限使用一次。若非本人操作，请忽略本邮件。`,
       });

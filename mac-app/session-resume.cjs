@@ -1,7 +1,8 @@
 const fs = require('node:fs');
 const path = require('node:path');
+const os = require('node:os');
 const { execFileSync } = require('node:child_process');
-const { randomBytes } = require('node:crypto');
+const { createHash, randomBytes } = require('node:crypto');
 
 function systemScope() {
   try {
@@ -29,12 +30,37 @@ function systemScope() {
   return null;
 }
 
+function macSessionTicket(directory) {
+  const cache = path.join(os.tmpdir(), 'local.yantai.ink-session');
+  try { fs.mkdirSync(cache, { mode: 0o700 }); }
+  catch (error) { if (error.code !== 'EEXIST') throw error; }
+  const info = fs.lstatSync(cache);
+  if (!info.isDirectory() || info.uid !== process.getuid() || (info.mode & 0o077)) {
+    throw Error('本机登录缓存目录不可用');
+  }
+  const workspace = createHash('sha256').update(path.resolve(directory)).digest('hex');
+  return path.join(cache, workspace + '.json');
+}
+
 function sessionResume(directory, storage, scope = systemScope()) {
-  const ticket = path.join(directory, 'session-resume.bin');
+  const mac = process.platform === 'darwin';
+  const previousTicket = path.join(directory, 'session-resume.bin');
   const disabled = path.join(directory, 'session-resume.disabled');
+  let ticket = previousTicket;
   let available = false;
-  try { available = Boolean(scope && storage.isEncryptionAvailable()); } catch {}
+  try {
+    if (scope && mac) {
+      ticket = macSessionTicket(directory);
+      available = true;
+    } else if (scope) {
+      available = storage.isEncryptionAvailable();
+    }
+  } catch {}
   const clear = () => fs.rmSync(ticket, { force: true });
+  if (mac) {
+    // Retire the old Keychain-backed record without opening it.
+    try { fs.rmSync(previousTicket, { force: true }); } catch {}
+  }
   const enabled = () => !fs.existsSync(disabled);
   return {
     state: () => ({ available, enabled: enabled() }),
@@ -52,7 +78,10 @@ function sessionResume(directory, storage, scope = systemScope()) {
     restore(binding) {
       if (available && enabled() && binding) {
         try {
-          const saved = JSON.parse(storage.decryptString(fs.readFileSync(ticket)));
+          const info = fs.lstatSync(ticket);
+          if (!info.isFile() || (mac && (info.uid !== process.getuid() || (info.mode & 0o077)))) return false;
+          const bytes = fs.readFileSync(ticket);
+          const saved = JSON.parse(mac ? bytes.toString('utf8') : storage.decryptString(bytes));
           if (saved.scope === scope && saved.binding === binding) return true;
         } catch {}
       }
@@ -63,7 +92,8 @@ function sessionResume(directory, storage, scope = systemScope()) {
       if (!available || !enabled()) return;
       const temporary = ticket + '.' + randomBytes(8).toString('hex');
       try {
-        fs.writeFileSync(temporary, storage.encryptString(JSON.stringify({ scope, binding })), { mode: 0o600, flag: 'wx' });
+        const payload = JSON.stringify({ scope, binding });
+        fs.writeFileSync(temporary, mac ? payload : storage.encryptString(payload), { mode: 0o600, flag: 'wx' });
         fs.renameSync(temporary, ticket);
       } finally {
         fs.rmSync(temporary, { force: true });
