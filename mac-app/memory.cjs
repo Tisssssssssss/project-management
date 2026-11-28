@@ -5,15 +5,18 @@ const { execFile } = require('node:child_process');
 
 function localMemory(profile) {
   const runtime = path.join(os.homedir(), '.local', 'share', 'yantai-mem0');
-  const python = process.platform === 'win32'
+  const legacyPython = process.platform === 'win32'
     ? path.join(runtime, 'Scripts', 'python.exe') : path.join(runtime, 'bin', 'python');
+  const bundledPython = path.join(__dirname, '..', 'mem0-runtime', 'bin', 'python3.12');
+  const python = process.platform === 'darwin' && fs.existsSync(bundledPython)
+    ? bundledPython : legacyPython;
   const script = path.join(__dirname, 'mem0-local.py').replace(/app\.asar(?=[/\\])/, 'app.asar.unpacked');
   const disabled = path.join(profile, 'mem0.disabled');
   let queue = Promise.resolve();
   function invoke(request) {
     if (!fs.existsSync(python)) return Promise.reject(Error('本机 Mem0 环境未安装'));
     const work = () => new Promise((resolve, reject) => {
-      const child = execFile(python, [script, path.join(profile, 'mem0')], {
+      const child = execFile(python, ['-I', script, path.join(profile, 'mem0')], {
         timeout: 12000, windowsHide: true,
       }, (error, stdout) => {
         if (error) return reject(Error('本机 Mem0 暂不可用'));

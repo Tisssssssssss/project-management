@@ -66,9 +66,9 @@ SQLite/JSON备份不含本地路径索引及文件原件，恢复到另一台机
 
 ## 本机 Mem0
 
-在「设置与备份 → 本机记忆」添加、删除或停用通用跟进偏好。只保存用户主动填写的动作，按阶段和结果匹配，不自动读取项目正文或调用联网模型。Mac 上的 Python 环境安装在 `~/.local/share/yantai-mem0`。
+在「设置与备份 → 本机记忆」添加、删除或停用通用跟进偏好。只保存用户主动填写的动作，按阶段和结果匹配，不自动读取项目正文或调用联网模型。Mac 安装包内置 Python 和 Mem0，安装后可直接使用。构建机需要 uv，构建阶段会准备 Python 3.12.13 和锁定的依赖。工作区里的现有偏好和启停设置继续沿用。
 
-在其他电脑可用 Python 3.12 单独初始化环境。Windows PowerShell 示例：
+Windows 仍需用 Python 3.12 单独初始化环境。PowerShell 示例：
 
 ```powershell
 $mem0Runtime = Join-Path $env:USERPROFILE '.local/share/yantai-mem0'
