@@ -1,4 +1,4 @@
-# 砚台泼墨 · Mac 本机正式版 1.3.7
+# 砚台泼墨 · Mac 本机正式版 1.3.8
 
 运行产物：`out/砚台泼墨.app`。本机安装目录：`~/Applications/砚台泼墨.app`。
 
@@ -66,17 +66,9 @@ SQLite/JSON备份不含本地路径索引及文件原件，恢复到另一台机
 
 ## 本机 Mem0
 
-在「设置与备份 → 本机记忆」添加、删除或停用通用跟进偏好。只保存用户主动填写的动作，按阶段和结果匹配，不自动读取项目正文或调用联网模型。Mac 安装包内置 Python 和 Mem0，安装后可直接使用。构建机需要 uv，构建阶段会准备 Python 3.12.13 和锁定的依赖。工作区里的现有偏好和启停设置继续沿用。
+本机记忆默认可用。确认并修改下一步待办后，App 记住该项目在同阶段、同结果下的跟进动作。以后优先使用项目记忆，再参考通用偏好。未设置日期时仍默认建议 3 个自然日。记忆保存在本机，不读取项目正文和附件，也不调用联网模型。可在「设置与备份 → 本机记忆」查看、暂停或清除；以前保存的通用偏好继续生效。
 
-Windows 仍需用 Python 3.12 单独初始化环境。PowerShell 示例：
-
-```powershell
-$mem0Runtime = Join-Path $env:USERPROFILE '.local/share/yantai-mem0'
-py -3.12 -m venv $mem0Runtime
-& (Join-Path $mem0Runtime 'Scripts/python.exe') -m pip install mem0ai==2.2.1
-```
-
-安装后重新打开「本机记忆」。未安装环境时，App 仍提供规则建议与系统提醒。
+Mac 和 Windows x64 安装包均自带 Python 及 Mem0。用户无需安装 Python 或配置 API 密钥。构建机需要 uv，Windows 打包会下载 Python x64 嵌入式运行时并安装对应的 Windows wheel。
 
 ## 邮箱验证和密码重设
 

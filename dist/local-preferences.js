@@ -45,9 +45,9 @@
       const rows = state.installed ? await call(yantaiFiles.memoryList()) : [];
       const resultOptions = window.YantaiNext.results.filter(([key]) => key !== 'none');
       const form = settingsDrawer('本机记忆 · Mem0', `<div class="field full">
-        <p>${state.installed ? '只保存你主动填写的通用跟进偏好。' : '本机 Mem0 环境尚未安装。待办仍可使用阶段规则。'}</p>
+        <p>${state.installed ? '修改建议并确认待办后，会记住该项目的跟进动作。通用偏好可选填。' : '本机 Mem0 环境尚未安装。待办仍可使用阶段规则。'}</p>
         ${state.installed ? `<label class="settings-check"><input type="checkbox" data-memory-enabled ${state.enabled ? 'checked' : ''}> 使用本机记忆</label>` : ''}
-        ${rows.map(row => `<div class="today-suggestion"><span>${esc(row.stage)} · ${esc(resultOptions.find(([key]) => key === row.result)?.[1] || '')} · ${esc(row.action)}</span><button type="button" data-memory-remove="${esc(row.id)}">删除</button></div>`).join('')}
+        ${rows.map(row => `<div class="today-suggestion"><span>${esc(row.projectId ? getp(row.projectId)?.name || '原项目' : '通用偏好')} · ${esc(row.stage)} · ${esc(resultOptions.find(([key]) => key === row.result)?.[1] || '')} · ${esc(row.action)}</span><button type="button" data-memory-remove="${esc(row.id)}">删除</button></div>`).join('')}
         </div>` + (state.installed && state.enabled
           ? select('项目阶段','stage',stages.filter(stage => stage !== '历史未知')) + select('进展结果','result',resultOptions) +
             field('通用跟进动作', 'action', 'text', '', true) : ''));
@@ -63,6 +63,21 @@
       form.querySelectorAll('[data-memory-remove]').forEach(button => {
         button.onclick = () => run(yantaiFiles.memoryDelete(button.dataset.memoryRemove));
       });
+      if (rows.length) {
+        const clear = document.createElement('button');
+        clear.type = 'button';
+        clear.textContent = '清除全部记忆';
+        form.querySelector('.formfoot').append(clear);
+        clear.onclick = () => {
+          if (clear.dataset.confirm === 'yes') {
+            clear.disabled = true;
+            void run(yantaiFiles.memoryClear()).finally(() => { clear.disabled = false; });
+          } else {
+            clear.dataset.confirm = 'yes';
+            clear.textContent = '确认清除全部';
+          }
+        };
+      }
       if (state.installed && state.enabled) {
         const button = addPrimary(form, '保存跟进偏好');
         button.onclick = () => run(yantaiFiles.memoryWrite(Object.fromEntries(new FormData(form))));

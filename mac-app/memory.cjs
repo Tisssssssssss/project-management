@@ -7,8 +7,9 @@ function localMemory(profile) {
   const runtime = path.join(os.homedir(), '.local', 'share', 'yantai-mem0');
   const legacyPython = process.platform === 'win32'
     ? path.join(runtime, 'Scripts', 'python.exe') : path.join(runtime, 'bin', 'python');
-  const bundledPython = path.join(__dirname, '..', 'mem0-runtime', 'bin', 'python3.12');
-  const python = process.platform === 'darwin' && fs.existsSync(bundledPython)
+  const runtimeRoot = path.join(__dirname, '..');
+  const bundledPython = path.join(runtimeRoot, 'mem0-runtime', ...(process.platform === 'win32' ? ['python.exe'] : ['bin', 'python3.12']));
+  const python = fs.existsSync(bundledPython)
     ? bundledPython : legacyPython;
   const script = path.join(__dirname, 'mem0-local.py').replace(/app\.asar(?=[/\\])/, 'app.asar.unpacked');
   const disabled = path.join(profile, 'mem0.disabled');
@@ -33,10 +34,11 @@ function localMemory(profile) {
     queue = pending.catch(() => {});
     return pending;
   }
-  function context({ stage, result }) {
+  function context({ stage, result, projectId }) {
     const stages = ['需求调研','方案交流','报价商务','招投标','已签约','交付实施','运维服务','暂停'];
     if (!stages.includes(stage) || !['','action','customer','internal'].includes(result)) throw Error('请选择有效的阶段和结果');
-    return { stage, result };
+    if (projectId !== undefined && (typeof projectId !== 'string' || !projectId || projectId.length > 128)) throw Error('项目编号无效');
+    return { stage, result, projectId };
   }
   return {
     state: () => ({ installed: fs.existsSync(python), enabled: !fs.existsSync(disabled) }),
@@ -46,12 +48,18 @@ function localMemory(profile) {
       else throw Error('请设置有效的记忆开关');
     },
     list: () => invoke({ op: 'list' }),
+    clear: () => invoke({ op: 'clear' }),
     remove(id) {
       if (typeof id !== 'string' || !/^[0-9a-f-]{36}$/.test(id)) throw Error('记忆编号无效');
       return invoke({ op: 'remove', id });
     },
     read(value) {
       return !fs.existsSync(python) || fs.existsSync(disabled) ? {} : invoke({ op: 'read', ...context(value) });
+    },
+    readMany(values) {
+      if (!Array.isArray(values) || values.length > 200) throw Error('跟进建议查询无效');
+      return !fs.existsSync(python) || fs.existsSync(disabled)
+        ? [] : invoke({ op: 'read-many', queries: values.map(context) });
     },
     write(value) {
       if (fs.existsSync(disabled)) throw Error('请先启用本机记忆');

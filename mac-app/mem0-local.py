@@ -47,23 +47,44 @@ def execute(root, request):
     op = request["op"]
     if op == "list":
         return [dict(id=row["id"], **row["metadata"]) for row in records if row.get("metadata")]
+    if op == "clear":
+        memory.reset()
+        return {}
     if op == "remove":
         if any(row["id"] == request["id"] for row in records):
             memory.delete(request["id"])
         return {}
-    stage, result = request["stage"], request["result"]
-    matches = [row for row in records if (row.get("metadata") or {}).get("stage") == stage
-               and (row.get("metadata") or {}).get("result") == result]
+    def matching(query):
+        stage, result = query["stage"], query["result"]
+        project = query.get("projectId")
+        matches = [row for row in records if (row.get("metadata") or {}).get("stage") == stage
+                   and (row.get("metadata") or {}).get("result") == result]
+        return matches, [row for row in matches if row["metadata"].get("projectId") == project]
+
+    def read(query):
+        matches, scoped = matching(query)
+        candidates = scoped or [row for row in matches if not row["metadata"].get("projectId")]
+        latest = max(candidates, key=lambda row: row.get("created_at") or row.get("createdAt") or "", default=None)
+        if not latest:
+            return {}
+        return {"action": latest["metadata"]["action"],
+                "source": "project" if latest["metadata"].get("projectId") else "general"}
+
     if op == "read":
-        latest = max(matches, key=lambda row: row.get("created_at") or row.get("createdAt") or "", default=None)
-        return {"action": latest["metadata"]["action"]} if latest else {}
+        return read(request)
+    if op == "read-many":
+        return [read(query) for query in request["queries"]]
+    stage, result = request["stage"], request["result"]
+    project = request.get("projectId")
+    _, scoped = matching(request)
+    matches = scoped
     action = request["action"]
     if any(row["metadata"]["action"] == action for row in matches):
         return {}
     if len(records) >= 180 and not matches:
         raise ValueError("跟进偏好已达到上限，请先删除旧偏好")
     memory.add([{"role": "user", "content": f"{stage} / {result} / {action}"}], user_id=ACCOUNT,
-               metadata={"stage": stage, "result": result, "action": action}, infer=False)
+               metadata={"stage": stage, "result": result, "action": action, **({"projectId": project} if project else {})}, infer=False)
     for row in matches:
         memory.delete(row["id"])
     return {}

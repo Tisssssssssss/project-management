@@ -244,7 +244,19 @@ function installFileHandlers(){
  ipcMain.handle('memory:enable', result(value => memory.enable(value)));
  ipcMain.handle('memory:list', result(() => memory.list()));
  ipcMain.handle('memory:read', result(value => memory.read(value)));
+ ipcMain.handle('memory:read-many', result(values => memory.readMany(values)));
  ipcMain.handle('memory:write', result(value => memory.write(value)));
+ ipcMain.handle('memory:clear', result(() => memory.clear()));
+ ipcMain.handle('memory:learn', result(async ({ suggestionId, taskId }) => {
+  if (!memory.state().enabled || !memory.state().installed) return;
+  const { data } = service.read();
+  const suggested = data.nextSuggestions?.find(item => item.id === suggestionId && item.status === 'confirmed');
+  const task = data.tasks.find(item => item.id === taskId);
+  if (!suggested || !task || task.sourceEvent !== suggested.sourceEvent || task.pid !== suggested.pid) {
+   throw Error('待办尚未确认');
+  }
+  await memory.write({ stage: suggested.stage, result: suggested.result, projectId: task.pid, action: task.title });
+ }));
  ipcMain.handle('memory:delete', result(id => memory.remove(id)));
  ipcMain.handle('mail:settings', result(() => mailSettings(folder)));
  let savingMail = false;

@@ -149,7 +149,7 @@
     if (window.yantaiFiles?.reminderSettings && window.YantaiPreferences) {
       addGroup('提醒与账号', [
         [actionButton('系统通知'), '系统通知', '设置到期待办的提醒时间', window.YantaiPreferences.reminders],
-        [actionButton('本机记忆'), '本机记忆', '管理 Mem0 跟进偏好', window.YantaiPreferences.memory],
+        [actionButton('本机记忆'), '本机记忆', '查看、暂停或清除自动跟进记忆', window.YantaiPreferences.memory],
         [actionButton('邮箱发信服务'), '邮箱发信服务', '配置 SMTP，用于发送验证码', window.YantaiPreferences.mail],
         [actionButton('验证邮箱'), '验证邮箱', '绑定用于重设密码的邮箱', window.YantaiPreferences.verifyEmail],
         [actionButton('退出登录'), '退出登录', '锁定当前工作区', () => window.yantaiFiles.lockWorkspace()],

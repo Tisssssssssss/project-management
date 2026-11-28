@@ -10,7 +10,9 @@ const { version, devDependencies, dependencies } = require('../mac-app/package.j
 async function packageWindows() {
   const staging = await fs.mkdtemp(path.join(os.tmpdir(), 'yantai-windows-'));
   try {
-    const app = staging;
+    const app = path.join(staging, 'app');
+    await fs.mkdir(app);
+    const memoryRuntime = await require('./bundle-memory.cjs').bundleWindowsMemory(staging);
     const runtimeFiles = [
       'main.cjs', 'preload.cjs', 'files.cjs', 'workspace-backup.cjs',
       'service.cjs', 'local-account.cjs', 'account-mail.cjs', 'account-captcha.cjs', 'reminders.cjs', 'memory.cjs', 'mem0-local.py', 'xlsx.cjs', 'desktop.css',
@@ -30,7 +32,7 @@ async function packageWindows() {
       filter: source => !/(preview|qingyuan-)|^v7\.js$|^\./.test(path.basename(source)),
     });
     const artifacts = await build({
-      projectDir: staging,
+      projectDir: app,
       targets: Platform.WINDOWS.createTarget('nsis', Arch.x64),
       config: {
         appId: 'local.yantai.ink',
@@ -39,6 +41,7 @@ async function packageWindows() {
         directories: { output: path.join(__dirname, 'out') },
         npmRebuild: false,
         asarUnpack: ['mem0-local.py'],
+        extraResources: [{ from: memoryRuntime, to: 'mem0-runtime' }],
         win: {
           executableName: 'YantaiInk',
           icon: path.join(root, 'dist', 'brand-yantai', 'mark.svg'),
