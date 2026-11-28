@@ -1,16 +1,18 @@
 (() => {
   let generation = 0;
   const rowsForToday = () => window.YantaiWorkPlan.plan(data, today());
-  const panelRows = () => rowsForToday().filter(row => row.date <= YantaiWorkPlan.plusDay(today()));
+  const panelRows = () => rowsForToday().filter(row =>
+    row.kind !== 'existing' || row.date <= YantaiWorkPlan.plusDay(today()));
   const context = row => ({ stage: row.stage, result: row.result, projectId: row.pid });
   const attrs = row => esc(row.key || row.taskId);
 
   function panel() {
     const rows = panelRows();
     if (!rows.length) return '';
-    return `<section id="daily-work-plan" class="panel daily-list daily-plan" aria-labelledby="daily-plan-heading">
-      <header class="daily-list-head daily-plan-head"><h2 id="daily-plan-heading">明日计划</h2><span class="muted small">${rows.length} 项</span></header>
-      ${rows.map(row => `<article class="daily-task daily-plan-row" data-plan-row="${attrs(row)}">
+    const horizon = YantaiWorkPlan.plusDay(today());
+    const soon = rows.filter(row => row.date <= horizon);
+    const later = rows.filter(row => row.date > horizon);
+    const renderRow = row => `<article class="daily-task daily-plan-row" data-plan-row="${attrs(row)}">
         <div class="daily-task-main">
           <span class="daily-status action" aria-hidden="true">${workspaceIcon('calendar')}</span>
           <div class="daily-task-copy">
@@ -25,7 +27,11 @@
           ? '<button type="button" class="primary quiet" data-plan="task">查看待办</button>'
           : '<button type="button" class="primary quiet" data-plan="accept">确认待办</button><button type="button" data-plan="delay">推迟</button><button type="button" data-plan="skip">跳过</button>'}
         </div>
-      </article>`).join('')}
+      </article>`;
+    return `<section id="daily-work-plan" class="panel daily-list daily-plan" aria-labelledby="daily-plan-heading">
+      <header class="daily-list-head daily-plan-head"><h2 id="daily-plan-heading">明日计划</h2><span class="muted small">${soon.length} 项</span></header>
+      ${soon.map(renderRow).join('')}
+      ${later.length ? `<div class="daily-list-head daily-plan-head"><h2>后续待确认</h2><span class="muted small">${later.length} 项</span></div>${later.map(renderRow).join('')}` : ''}
     </section>`;
   }
 

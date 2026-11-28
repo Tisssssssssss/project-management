@@ -286,7 +286,7 @@ function installFileHandlers(){
   if (!state.enabled || !state.installed) return [];
   const { data } = service.read();
   const tomorrow = workPlan.plusDay(workPlan.dayOf(new Date()));
-  const rows = workPlan.plan(data, tomorrow).filter(row => row.key && row.date <= tomorrow).slice(0, 200);
+  const rows = workPlan.plan(data, tomorrow).filter(row => row.key).slice(0, 200);
   if (!rows.length) return [];
   const feedback = Object.values(data.workPlanDecisions || {})
    .filter(entry => entry && ['accept', 'skip'].includes(entry.kind) && typeof entry.actionId === 'string' &&
