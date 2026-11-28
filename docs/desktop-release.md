@@ -2,7 +2,7 @@
 
 每次向用户交付正式版本时，从同一个 Git 提交生成 macOS ZIP 和 Windows x64 安装包。规范化构建会导出该提交的文件，排除工作区的未提交内容。
 
-在 Mac 构建机上准备 Node.js、uv 和 Xcode 命令行工具。提交源码与发布说明后执行：
+在 Mac 构建机上准备 Node.js 22.12 或更高版本、uv 和 Xcode 命令行工具。提交源码与发布说明后执行：
 
 ```sh
 ./scripts/build-desktop-release.sh HEAD

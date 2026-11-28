@@ -1,5 +1,7 @@
 #!/bin/bash
 set -euo pipefail
+node -e 'const [major, minor] = process.versions.node.split(".").map(Number); if (major < 22 || (major === 22 && minor < 12)) { console.error("需要 Node.js 22.12 或更高版本"); process.exit(1); }'
+
 
 root="$(git -C "$(dirname "$0")" rev-parse --show-toplevel)"
 commit="$(git -C "$root" rev-parse --verify "${1:-HEAD}^{commit}")"
@@ -21,6 +23,7 @@ if [[ -e "$destination" ]]; then
 fi
 
 npm --prefix mac-app ci --no-audit --no-fund
+node mac-app/node_modules/electron/install.js
 npm --prefix win-app ci --no-audit --no-fund
 npm --prefix mac-app run build
 npm --prefix win-app run build
