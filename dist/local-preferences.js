@@ -13,10 +13,7 @@
     return form;
   }
   function addPrimary(form, title) {
-    const button = document.createElement('button');
-    button.type = 'button';
-    button.className = 'primary';
-    button.textContent = title;
+    const button = window.YantaiUI.actionButton(title, undefined, true);
     form.querySelector('.formfoot').append(button);
     return button;
   }
@@ -64,9 +61,7 @@
         button.onclick = () => run(yantaiFiles.memoryDelete(button.dataset.memoryRemove));
       });
       if (rows.length) {
-        const clear = document.createElement('button');
-        clear.type = 'button';
-        clear.textContent = '清除全部记忆';
+        const clear = window.YantaiUI.actionButton('清除全部记忆');
         form.querySelector('.formfoot').append(clear);
         clear.onclick = () => {
           if (clear.dataset.confirm === 'yes') {

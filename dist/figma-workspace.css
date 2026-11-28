@@ -4,6 +4,8 @@
   --workspace-border: #d8e1ed;
   --workspace-ink: #223145;
   --workspace-accent: #245dce;
+  --workspace-focus: #5c8be1;
+  --workspace-panel-radius: 14px;
   --workspace-shadow: 0 8px 24px rgba(26, 46, 79, .13);
   background: var(--workspace-canvas);
   color: var(--workspace-ink);
@@ -17,7 +19,7 @@
 .unified-layout .unified-content :is(.panel, .v4-chart-panel, .daily-list) {
   background: #fff;
   border-color: var(--workspace-border);
-  border-radius: 14px;
+  border-radius: var(--workspace-panel-radius);
   box-shadow: var(--workspace-shadow);
 }
 .unified-layout .daily-counts > button,
@@ -59,7 +61,7 @@
 }
 .unified-layout .unified-content button.primary { background: var(--workspace-accent); }
 .unified-layout .unified-content :is(button, summary, input, select):focus-visible {
-  outline: 2px solid #5c8be1;
+  outline: 2px solid var(--workspace-focus);
   outline-offset: 2px;
 }
 
@@ -72,7 +74,7 @@
   padding: 20px;
   background: #fff;
   border: 1px solid var(--workspace-border);
-  border-radius: 14px;
+  border-radius: var(--workspace-panel-radius);
   box-shadow: var(--workspace-shadow);
 }
 .unified-layout .figma-overview-panel .v4-metrics {
