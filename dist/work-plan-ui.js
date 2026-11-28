@@ -8,14 +8,25 @@
   function panel() {
     const rows = panelRows();
     if (!rows.length) return '';
-    return `<section id="daily-work-plan" class="panel today-suggestions"><div class="panelhead"><h2>明日计划</h2><span>${rows.length} 项</span></div>
-      ${rows.map(row => `<div class="today-suggestion" data-plan-row="${attrs(row)}">
-        <div><strong data-plan-title>${esc(row.title || row.options[0])}</strong>
-        <small>${esc(getp(row.pid).name)} · ${esc(row.date)} · <span data-plan-reason>${esc(row.reason)}</span></small></div>
-        <div class="today-suggestion-actions">${row.taskId
-          ? '<button type="button" data-plan="task">查看待办</button>'
-          : '<button type="button" data-plan="skip">跳过</button><button type="button" data-plan="delay">推迟</button><button type="button" data-plan="accept">确认待办</button>'}
-        </div></div>`).join('')}</section>`;
+    return `<section id="daily-work-plan" class="panel daily-list daily-plan" aria-labelledby="daily-plan-heading">
+      <header class="daily-list-head daily-plan-head"><h2 id="daily-plan-heading">明日计划</h2><span class="muted small">${rows.length} 项</span></header>
+      ${rows.map(row => `<article class="daily-task daily-plan-row" data-plan-row="${attrs(row)}">
+        <div class="daily-task-main">
+          <span class="daily-status action" aria-hidden="true">${workspaceIcon('calendar')}</span>
+          <div class="daily-task-copy">
+            <h3 data-plan-title>${esc(row.title || row.options[0])}</h3>
+            <p class="daily-plan-meta"><span>${esc(getp(row.pid).name)}</span>
+              <time datetime="${esc(row.date)}" class="${row.date < today() ? 'overdue' : ''}">${esc(row.date)}</time>
+              <span data-plan-reason>${esc(row.reason)}</span>
+            </p>
+          </div>
+        </div>
+        <div class="daily-task-actions daily-plan-actions">${row.taskId
+          ? '<button type="button" class="primary quiet" data-plan="task">查看待办</button>'
+          : '<button type="button" class="primary quiet" data-plan="accept">确认待办</button><button type="button" data-plan="delay">推迟</button><button type="button" data-plan="skip">跳过</button>'}
+        </div>
+      </article>`).join('')}
+    </section>`;
   }
 
   function replaceDecision(row, entry) {
@@ -41,7 +52,7 @@
   function openAccept(key, suggestion) {
     const initial = verifyRow(key);
     let taskId, changed;
-    modal('确认计划待办', `<p class="field full">${esc(suggestion.source)}</p>` +
+    modal('确认计划待办', `<p class="field full read-project-context">${esc(suggestion.source)}</p>` +
       field('待办内容 *', 'title', 'text', suggestion.title, true) +
       field('截止日期', 'date', 'date', initial.date, true) +
       select('处理状态', 'state', [['action','待我处理'],['customer','等待客户'],['internal','等待内部']]),
@@ -56,7 +67,7 @@
       replaceDecision(row, { kind: 'accept', taskId, actionId: suggestion.actionId, accepted: !changed });
       const previous = data.nextSuggestions?.find(item => item.id === row.suggestionId);
       if (previous) previous.status = 'confirmed';
-    }, { drawer: true, async onSaved() {
+    }, { drawer: true, recordForm: 'plan', async onSaved() {
       if (!changed) return;
       const result = await window.yantaiFiles?.memoryLearnPlan?.({ key, taskId });
       if (result && !result.ok) toast('待办已保存，本机记忆暂未更新');
@@ -71,7 +82,7 @@
       const current = verifyRow(key);
       if (!values.date || values.date <= current.date || values.date <= today()) throw Error('请选择更晚的日期');
       replaceDecision(current, { kind: 'delay', until: values.date });
-    }, { drawer: true });
+    }, { drawer: true, recordForm: 'plan' });
   }
 
   function bind() {

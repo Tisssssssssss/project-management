@@ -767,3 +767,28 @@
 .settings-verification button { min-height: 36px; }
 .record-drawer-settings .today-suggestion { margin-top: 8px; }
 .record-drawer-settings .today-suggestion span { overflow-wrap: anywhere; min-width: 0; }
+
+.unified-layout .figma-today .daily-plan {
+  margin-block: 0 14px;
+  overflow: hidden;
+}
+.unified-layout .figma-today .daily-plan-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding-block: 12px;
+}
+.daily-plan-head h2 { margin: 0; font-size: 15px; }
+.unified-layout .figma-today .daily-plan-row {
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 16px;
+}
+.daily-plan-row .daily-task-main { flex: 1 1 230px; }
+.daily-plan-row .daily-status { flex-shrink: 0; }
+.daily-plan-row .daily-task-copy { min-width: 0; overflow-wrap: anywhere; }
+.daily-plan-meta { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 10px; }
+.daily-plan-meta time { white-space: nowrap; }
+.daily-plan-row .daily-plan-actions { max-width: none; margin-inline-start: auto; gap: 8px; }
+.daily-plan-actions button { white-space: nowrap; }
