@@ -35,7 +35,7 @@ async function start(){
  {label:'窗口',submenu:[{role:'minimize'},...(isMac?[{role:'zoom'},{role:'front'}]:[])]}
  ]));
  createWindow();
- tray = new Tray(path.join(__dirname, 'runtime/dist/brand-yantai/tray.png'));
+ tray = new Tray(path.join(__dirname, 'runtime/dist/brand-yantai', isMac ? 'trayTemplate.png' : 'tray.png'));
  tray.setToolTip('砚台泼墨');
  tray.setContextMenu(Menu.buildFromTemplate([
   { label: '打开砚台泼墨', click: showWindow },
