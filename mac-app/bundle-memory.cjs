@@ -16,7 +16,7 @@ function bundleMemory(resources) {
   run(['pip', 'install', '--python', bundledPython,
     '--target', path.join(runtime, 'lib', 'python3.12', 'site-packages'),
     '--requirements', path.join(__dirname, 'mem0-macos-requirements.txt')]);
-  execFileSync(bundledPython, ['-I', '-c', 'import mem0, qdrant_client, numpy']);
+  execFileSync(bundledPython, ['-I', '-B', '-c', 'import mem0, qdrant_client, numpy']);
 }
 
 module.exports = { bundleMemory };

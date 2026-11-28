@@ -16,7 +16,7 @@ function localMemory(profile) {
   function invoke(request) {
     if (!fs.existsSync(python)) return Promise.reject(Error('本机 Mem0 环境未安装'));
     const work = () => new Promise((resolve, reject) => {
-      const child = execFile(python, ['-I', script, path.join(profile, 'mem0')], {
+      const child = execFile(python, ['-I', '-B', script, path.join(profile, 'mem0')], {
         timeout: 12000, windowsHide: true,
       }, (error, stdout) => {
         if (error) return reject(Error('本机 Mem0 暂不可用'));
