@@ -853,3 +853,10 @@
   border-color: var(--workspace-accent);
   color: #fff;
 }
+
+.unified-layout .project-summary {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr) minmax(0, 2fr) minmax(0, 1fr);
+  gap: clamp(8px, 1.5vw, 20px);
+}
+.unified-layout .project-summary > div { min-width: 0; }
+.unified-layout .project-summary span { white-space: nowrap; }
