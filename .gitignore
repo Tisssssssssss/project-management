@@ -32,3 +32,5 @@ node_modules/
 /mac-demo/runtime/
 /mac-app/out/
 /win-app/out/
+
+/release/out/
